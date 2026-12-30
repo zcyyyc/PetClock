@@ -14,6 +14,9 @@
     <a href="https://github.com/zcyyyc/PetClock/releases/download/v1.1.0/PetClock_Setup_1.1.0.exe">
       <img src="https://img.shields.io/badge/Installer-Standalone%20(.exe)-6C63FF?style=flat-square" alt="Standalone Installer" />
     </a>
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/License-MIT-F59E0B?style=flat-square" alt="MIT License" />
+    </a>
   </p>
 
   <p>
@@ -252,6 +255,8 @@ PetClock/
 
 ---
 
-## 资源致谢 / Credits
+## 开源协议 / License
 
-- `assets/models/athlete.glb`：来自 [Ilyomix/lift](https://github.com/Ilyomix/lift)，基于 MakeHuman 绑定人体模型，采用 **CC0 1.0 Universal** 公共领域协议（详见 [`assets/models/LICENSE.txt`](assets/models/LICENSE.txt)）。
+- **源代码**：本项目源代码基于 [**MIT License**](LICENSE) 开源（Copyright © 2026 zcyyyc）。
+- **3D 模型资产**：`assets/models/athlete.glb` 来自 [Ilyomix/lift](https://github.com/Ilyomix/lift)（基于 MakeHuman 绑定人体模型），遵循 **CC0 1.0 Universal** 公共领域协议（详见 [`assets/models/LICENSE.txt`](assets/models/LICENSE.txt)）。
+- **内置宠物美术与语音资产**：`assets/pets/`、`assets/juhuali/` 与 `assets/voice/` 独立于 MIT 源代码授权，仅限个人与非商业演示用途（除非另行获得授权）；开发者或二次分发者可随时替换为自有素材。
