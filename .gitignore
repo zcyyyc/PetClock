@@ -1,0 +1,50 @@
+# Python virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Bytecode, caches, and test/type artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build & packaging outputs (PyInstaller / Inno Setup)
+build/
+dist/
+release/
+*.egg-info/
+*.manifest
+
+# Runtime user data, personal memos, uploaded avatars & local ONNX models
+data/state.json
+data/state.tmp
+data/custom_avatars/
+data/models/*.onnx
+data/models/*.onnx.part
+data/models/*.part
+
+# Logs, temp files, and secrets
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+
+# IDE & OS clutter
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+desktop.ini
