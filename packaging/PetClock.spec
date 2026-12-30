@@ -25,6 +25,17 @@ hiddenimports = [
     "app.pets.mink",
     "app.pets.red_panda",
     "app.pets.lop_bunny",
+    # Bespoke per-pet dock modules (app/pet_docks/__init__.py)
+    "app.pet_docks",
+    "app.pet_docks.base",
+    "app.pet_docks.juhuali_yise",
+    "app.pet_docks.juhuali_normal",
+    "app.pet_docks.shiba",
+    "app.pet_docks.capybara",
+    "app.pet_docks.mink",
+    "app.pet_docks.red_panda",
+    "app.pet_docks.lop_bunny",
+    "app.pet_docks.custom",
     # 3D OpenGL / ModernGL runtime
     "glcontext",
     "glcontext.wgl",

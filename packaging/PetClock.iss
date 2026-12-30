@@ -1,7 +1,7 @@
 ; Inno Setup 6 Installer Script for PetClock
 
 #define MyAppName "PetClock"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "PetClock"
 #define MyAppExeName "PetClock.exe"
 

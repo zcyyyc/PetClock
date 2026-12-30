@@ -1,49 +1,172 @@
-# PetClock · 桌面宠物与久坐提醒
+<div align="center">
+  <img src="docs/images/icon.png" width="112" alt="PetClock Icon" />
+  <h1>PetClock</h1>
+  <p><strong>把一只会督促你起身、陪你做工位活力操的可爱桌面宠物，养在 Windows 屏幕角落</strong></p>
+  <p>Cute Windows Desktop Pet for Sedentary Reminders, 3D Seated Exercises, Memos &amp; Custom AI-Cutout Avatars</p>
 
-A cute Windows desktop pet app for sedentary reminders, seated circulation exercises, memos, and custom live avatars — built with **PyQt6**, **ModernGL**, and offline **ONNX Runtime**.
+  <p>
+    <a href="https://github.com/zcyyyc/PetClock/releases/tag/v1.1.0">
+      <img src="https://img.shields.io/badge/Release-v1.1.0-FF8A65?style=flat-square&logo=github" alt="Release v1.1.0" />
+    </a>
+    <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4?style=flat-square&logo=windows" alt="Windows 10/11" />
+    <img src="https://img.shields.io/badge/Built%20with-PyQt6%20%2B%20ModernGL-41CD52?style=flat-square" alt="PyQt6 + ModernGL" />
+    <img src="https://img.shields.io/badge/Pets-8%20Styles%20%C2%B7%208%20Bespoke%20Docks-F48FB1?style=flat-square" alt="8 Pets · 8 Bespoke Docks" />
+    <a href="https://github.com/zcyyyc/PetClock/releases/download/v1.1.0/PetClock_Setup_1.1.0.exe">
+      <img src="https://img.shields.io/badge/Installer-Standalone%20(.exe)-6C63FF?style=flat-square" alt="Standalone Installer" />
+    </a>
+  </p>
 
-一款面向 Windows 的可爱桌面宠物应用，集**久坐提醒、工位微运动 3D 跟练、备忘定时提醒、自定义写真抠图桌宠**于一体，为每只宠物配备独立定制的矢量悬浮导航栏，支持纯离线语音引导与本地 ONNX 抠图。
+  <p>
+    <a href="https://github.com/zcyyyc/PetClock/releases/download/v1.1.0/PetClock_Setup_1.1.0.exe">
+      <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%E7%AB%8B%E5%8D%B3%E4%B8%8B%E8%BD%BD_PetClock_v1.1.0_(Windows_%E5%85%8D_Python)-FF6B6B?style=for-the-badge" alt="Download PetClock v1.1.0" />
+    </a>
+    &nbsp;
+    <a href="https://github.com/zcyyyc/PetClock/releases/latest">
+      <img src="https://img.shields.io/badge/%E6%9F%A5%E7%9C%8B%E6%9C%80%E6%96%B0_Release-334155?style=for-the-badge&logo=github" alt="Latest Release" />
+    </a>
+  </p>
+
+  <p>
+    <a href="#highlights">✨ 亮点</a> ·
+    <a href="#bespoke-docks">🎨 专属导航栏</a> ·
+    <a href="#pet-catalog">🐾 宠物图鉴</a> ·
+    <a href="#previews">🖥️ 界面预览</a> ·
+    <a href="#download">⬇️ 下载安装</a> ·
+    <a href="#development">🛠️ 源码运行</a>
+  </p>
+
+  <img src="docs/images/hero_banner.png" alt="PetClock v1.1.0 Hero Banner — 7 built-in pets perched above their bespoke docks" width="100%" />
+</div>
+
+<br />
+
+<a id="highlights"></a>
+
+## ✨ 核心亮点 / Highlights
+
+- **告别千篇一律**：`v1.1.0` 为 **8 种桌宠**各自设计了独立手绘矢量悬浮导航栏，支持浅色 / 深色主题、悬停光晕与倒计时模式。
+- **开箱即用，纯离线运行**：Windows 安装包自带运行时、46 条中文引导语音、3D 动作模型与 `silueta.onnx` 本地抠图模型，无需安装 Python。
+- **不止是闹钟**：内置 **18 项工位微运动**（ModernGL 3D 跟练 + Q版伴练）、智能离席检测、备忘定时提醒与自定义写真 2.5D 桌宠工坊。
 
 ---
 
-## 主要功能 / Features
+<a id="bespoke-docks"></a>
 
-- **8 种桌宠造型（7 款内置 + 1 款自定义）& 独立定制悬浮导航栏**
-  每只宠物在 `app/pet_docks/` 下都拥有独立设计的矢量悬浮导航栏（支持图标操作模式与倒计时/时钟模式、悬停/按压/暂停反馈、浅色/深色主题适配），一键触达 **暂停/继续、微运动、重置计时、备忘录、设置面板**：
+## 🎨 从单一胶囊到 8 套专属导航栏 / Before &amp; After
 
-  | 造型键 (`pet_style`) | 宠物名称 | 渲染方式 | 专属悬浮导航栏风格 |
-  | --- | --- | --- | --- |
-  | `juhuali_yise` | 异色菊花梨 | 图层骨骼 | 冰青×青梨双色瓷盘花瓣托盘，配金蕊与小黄蜂彩蛋 |
-  | `juhuali_normal` | 原色菊花梨 | 图层骨骼 | 陶土花盆台沿配苔藓泥土底边、嫩芽露珠与金橙菊徽章 |
-  | `shiba` | 奶黄柴犬 | 序列精灵 | 狗骨饼干铭牌配赤陶针织领巾、肉球压印与黄铜铃铛 |
-  | `capybara` | 佛系卡皮巴拉 | 序列精灵 | 日式桧木温泉木桶托盘，配碧玉涟漪、柚子与袅袅热气 |
-  | `mink` | 奶油小水貂 | 序列精灵 | 奶油丝绒拱垫配鼠尾草针织围巾套边、珍珠垂边与水晶星 |
-  | `red_panda` | 软萌小熊猫 | 序列精灵 | 蜜色竹木牌配麻绳绑扎、条纹大尾巴与飘摇红橙枫叶 |
-  | `lop_bunny` | 糯米垂耳兔 | 序列精灵 | 奶油樱粉蕾丝云朵梳妆盘，配垂耳、丝绒蝴蝶结与珍珠点 |
-  | `custom` | 自定义宠物 | 2.5D 实时头像 | 切角拍立得取景框，可自动提取自定义头像主色调动态配色 |
+此前所有宠物共用同一条冷薄荷色 `132×26` 胶囊栏，放在暖色秋日小熊猫等角色脚下显得格格不入。现在每只宠物都有量身打造的材质、轮廓、配色与小道具：
 
-  - 自定义宠物工坊（`custom`）：支持导入本地照片/图片，提供 `sticker` / `acrylic` / `cutout` / `crystal_orb` / `polaroid` 五种封装风格、2.5D 倾角与果冻弹性交互
-  - 支持自由漫步、互动摸头、专属动作彩蛋、气泡对话、拖拽与透明度/缩放调节
-- **智能久坐计时与离席检测**
-  - 可配置久坐间隔、休息时长、稍后提醒（Snooze）、休息后自动重新计时
-  - 通过 Windows 键鼠空闲与锁屏检测（`app/activity_monitor.py`）自动进入离席休息状态
-  - 系统托盘常驻 + 单实例 IPC 唤醒
-- **18 项工位微运动 + 3D 跟练窗**
-  - 覆盖 5 大类别：**下肢循环、肩颈放松、腰背舒展、手腕上肢、呼吸护眼**
-  - 基于 **ModernGL** 与 `assets/models/athlete.glb` 渲染 3D 动作示范
-  - 内置 46 条离线中文引导语音（`assets/voice/`）与节拍提示音，支持慢速/标准节奏切换
-- **备忘录与多模式定时提醒**
-  - 支持定点（`once`）、每日/仅工作日（`daily`）、循环间隔（`interval`）、倒计时（`countdown`）和普通备忘（`note`）
-  - 自动统计每日起身次数、休息时长、已完成备忘、微运动次数与活力值
-- **音效与外观**
-  - 3 种本地合成提醒音效：`kawaii_bubble`（软萌泡泡）、`music_box`（八音盒）、`marimba_pop`（糖果木琴）
-  - 支持浅色 / 深色主题切换
+<p align="center">
+  <img src="docs/images/red_panda_before_after.png" alt="Before and after comparison: generic mint pill replaced by warm bamboo-maple dock for Red Panda, plus sibling contrast pairs" width="100%" />
+</p>
+
+### 8 套专属宠物导航栏全览（浅色 + 深色模式）
+
+> 图中「自定义星猫」为仓库内置的公开演示合成头像（不包含任何个人写真或数据）。
+
+<p align="center">
+  <img src="docs/images/docks_all8_showcase.png" alt="All 8 pets paired above their bespoke docks in Light Mode and Dark Mode" width="100%" />
+</p>
+
+<details>
+  <summary><b>🔍 点击展开：2× 高清放大细节图（矢量描边、材质纹理、色板与画布尺寸）</b></summary>
+  <br />
+  <p align="center">
+    <img src="docs/images/docks_closeup_2x.png" alt="2x enlarged close-up of all 8 bespoke docks showing hover glow, swatches, and dimensions" width="100%" />
+  </p>
+</details>
 
 ---
 
-## 快速开始 / Quick Start
+<a id="pet-catalog"></a>
 
-环境要求：**Windows**，**Python 3.10+**（当前开发环境为 Python 3.14.7）。
+## 🐾 8 款宠物与专属互动图鉴 / Pet Catalog
+
+每条导航栏统一提供 5 个快捷入口：**暂停/继续 · 工位微运动 · 重置计时 · 备忘录 · 控制中心**。
+
+| `pet_style` | 宠物名称 | 导航栏设计主题 | 画布尺寸 | 专属彩蛋动作 |
+| --- | --- | --- | :---: | --- |
+| `juhuali_yise` | **异色菊花梨** · *Hetero Juhuali* | 冰青×青梨双色瓷盘花瓣托盘，配金蕊与小黄蜂彩蛋 | `224×74` | 小黄蜂来授粉 · 抖花冠散花粉 · 藏进泥巴探头 |
+| `juhuali_normal` | **原色菊花梨** · *Classic Juhuali* | 陶土花盆台沿配苔藓泥土底边、嫩芽露珠与金橙菊徽章 | `224×76` | 小黄蜂来授粉 · 抖花冠散花粉 · 藏进泥巴探头 |
+| `shiba` | **奶黄柴犬** · *Cream Shiba* | 狗骨饼干铭牌配赤陶针织领巾、肉球压印与黄铜铃铛 | `228×76` | 转圈追尾巴 · 刨土挖骨头 · 飞机耳贴贴 · 大饼脸揉揉 |
+| `capybara` | **佛系卡皮巴拉** · *Zen Capybara* | 日式桧木温泉木桶托盘，配碧玉涟漪、柚子与袅袅热气 | `224×78` | 温泉泡汤顶橘 · 稳稳叠橘子塔 · 淡定嚼青菜 · 小黄鸟来歇脚 |
+| `mink` | **奶油小水貂** · *Cream Mink* | 奶油丝绒拱垫配鼠尾草针织围巾套边、珍珠垂边与水晶星 | `226×72` | 长条拉面伸展 · 雪貂快乐战舞 · 钻进围巾探头 · 藏起闪亮宝贝 |
+| `red_panda` | **软萌小熊猫** · *Plush Red Panda* | 蜜色竹木牌配麻绳绑扎、条纹大尾巴与飘摇红橙枫叶 | `228×74` | 经典举手威吓 · 抱住蓬松大尾巴 · 啃脆甜红苹果 · 枫叶打滚撒欢 |
+| `lop_bunny` | **糯米垂耳兔** · *Mochi Lop Bunny* | 奶油樱粉蕾丝云朵梳妆盘，配垂耳、丝绒蝴蝶结与珍珠点 | `232×76` | 抱胡萝卜咔嚓啃 · 开心螺旋兔跳 · 洗脸理长耳朵 · 融化成兔兔麻薯 |
+| `custom` | **自定义宠物** · *Custom Studio* | 切角拍立得取景框，自动提取头像主色调动态配色 | `224×72` | 2.5D 倾角果冻弹性 + 5 种封装（贴纸/亚克力/抠图/水晶球/拍立得） |
+
+---
+
+<a id="previews"></a>
+
+## 🖥️ 交互状态、控制面板与 3D 跟练预览 / Previews
+
+### 交互状态、时钟模式与气泡提醒卡片
+
+支持 Idle / Hover / Press / Paused / Countdown Clock 完整状态切换，并与深浅色气泡提醒卡片自然衔接：
+
+<p align="center">
+  <img src="docs/images/docks_states_and_clock.png" alt="Dock interaction state matrix and real rendered SpeechBubbleWidget reminder cards" width="100%" />
+</p>
+
+### 控制中心（Bento 仪表盘实拍）
+
+> 以下为演示数据渲染图，实际使用时自动记录个人今日统计与备忘。
+
+<p align="center">
+  <img src="docs/images/control_panel_preview.png" alt="Real rendered ControlPanelWindow Bento dashboard in Light Mode with demo data" width="82%" />
+</p>
+
+### 18 项工位微运动 · 3D PBR 跟练 + Q版伴练
+
+覆盖**下肢循环、肩颈放松、腰背舒展、手腕上肢、呼吸护眼** 5 大类，支持慢速/标准节奏切换、节拍音效与 46 条离线中文引导语音：
+
+<p align="center">
+  <img src="docs/images/exercise_preview.png" alt="3D PBR ModernGL exercise coach demonstrations paired with 2D chibi companions" width="100%" />
+</p>
+
+### 更多贴心功能
+
+- **智能久坐提醒 & 离席检测**：支持自定义久坐间隔、休息时长、稍后提醒（Snooze）；通过 Windows 键鼠空闲与锁屏检测自动进入离席休息。
+- **自定义宠物工坊**：导入本地照片即可使用离线 `silueta.onnx` / `u2netp.onnx` / OpenCV `GrabCut` 智能抠图并生成 2.5D 弹性桌宠。
+- **备忘与多模式定时提醒**：支持定点（`once`）、每日/仅工作日（`daily`）、循环间隔（`interval`）、倒计时（`countdown`）及普通备忘（`note`）。
+- **音效、托盘与外观**：内置 3 种本地合成提醒音效（软萌泡泡 / 八音盒 / 糖果木琴），系统托盘常驻，支持开机自启动、浅色 / 深色主题与单实例唤醒。
+
+---
+
+<a id="download"></a>
+
+## ⬇️ 普通用户一键安装（免 Python）
+
+1. 前往 [**PetClock v1.1.0 Release**](https://github.com/zcyyyc/PetClock/releases/tag/v1.1.0) 或直接点击下方下载：
+   - **安装包**：[`PetClock_Setup_1.1.0.exe`](https://github.com/zcyyyc/PetClock/releases/download/v1.1.0/PetClock_Setup_1.1.0.exe)（Windows x64，约 **157.45 MB** / `165,100,899` 字节）
+   - **已内置离线资源**：46 条中文语音、`athlete.glb` 3D 模型、全部宠物素材与 **`silueta.onnx` 离线抠图模型**
+2. 双击安装即可使用（默认无需管理员权限，可选桌面快捷方式与开机自启动）。
+3. **升级提示**：已安装 `v1.0.0` 的用户可直接运行 `v1.1.0` 安装包无缝覆盖升级（`AppId` 保持一致）。
+
+> **Windows SmartScreen 提示**：由于本程序为个人开源项目、安装包未购买商业代码签名证书，首次运行时 Windows Defender SmartScreen 可能会弹出蓝色提示框。确认文件来源为本仓库 Releases 并核对下方 SHA-256 无误后，点击 **「更多信息」→「仍要运行」** 即可。
+
+```text
+SHA-256 (PetClock_Setup_1.1.0.exe):
+0B2C386ADFC694C8FACB6B7A7FFBFE64AF3678D8A6E23EAF88F3F38A603D1894
+```
+
+可在 PowerShell 中核对哈希：
+
+```powershell
+Get-FileHash .\PetClock_Setup_1.1.0.exe -Algorithm SHA256
+```
+
+---
+
+<a id="development"></a>
+
+<details>
+  <summary><b>🛠️ 开发者源码运行、目录结构与打包指南（点击展开）</b></summary>
+
+### 本地源码运行
+
+环境要求：**Windows**，**Python 3.10+**（当前开发/打包环境为 Python 3.14.7）。
 
 ```powershell
 # 1. 克隆仓库
@@ -63,11 +186,11 @@ python main.py
 
 运行时数据默认保存在 `data/state.json`（源码模式）或 `%LOCALAPPDATA%\PetClock\state.json`（打包后），可通过环境变量 `PETCLOCK_DATA_DIR` 覆盖。
 
-### 关于抠图模型 `silueta.onnx`（未纳入 Git）
+### 关于 `silueta.onnx`（未纳入 Git，安装包已内置）
 
-- `data/models/silueta.onnx`（约 42 MB）因体积较大已被 `.gitignore` 忽略，**未提交到仓库**。
-- 使用自定义宠物工坊的神经网络抠图功能时，`app/avatar_matting.py` 会在首次需要时自动从内置多镜像地址下载 `silueta.onnx`（43 MB）或轻量版 `u2netp.onnx`（4.7 MB）到 `data/models/`（打包版为 `%LOCALAPPDATA%\PetClock\models\`）；也可选择 OpenCV `GrabCut` 或 `none`（免模型）。
-- 若要运行 `python main.py --self-test` 或执行 PyInstaller 打包，请先确保 `data/models/silueta.onnx` 已就绪。
+- `data/models/silueta.onnx`（约 42 MB）因体积较大已被 `.gitignore` 忽略，**未提交到 Git 仓库**。
+- 源码运行自定义宠物工坊时，`app/avatar_matting.py` 会在首次使用神经网络抠图时自动从内置多镜像地址下载 `silueta.onnx`（43 MB）或轻量版 `u2netp.onnx`（4.7 MB）至 `data/models/`；也可选择免模型的 OpenCV `GrabCut` 或 `none`。
+- 若需运行 `python main.py --self-test report.json` 或执行 PyInstaller 打包，请先确保 `data/models/silueta.onnx` 已就绪。
 
 ### 启动自检 / Self-Test
 
@@ -75,16 +198,25 @@ python main.py
 python main.py --self-test report.json
 ```
 
-自检会依次验证资源文件、全部内置宠物的图层/精灵、`athlete.glb` 3D 渲染、离线语音、本地 `silueta.onnx` 推理、WAV 音效合成及状态文件读写。
+自检依次验证资源文件、全部内置宠物的图层/精灵、`athlete.glb` 3D 渲染、离线语音、本地 `silueta.onnx` 推理、WAV 音效合成及状态文件读写。
 
----
+### 自行打包 Windows 安装包
 
-## 目录结构 / Project Structure
+```powershell
+# 1. 使用 PyInstaller 生成 onedir 目录（dist/PetClock/）
+python -m PyInstaller --noconfirm --clean packaging/PetClock.spec
+
+# 2. 使用 Inno Setup 6 编译安装程序（release/PetClock_Setup_1.1.0.exe）
+iscc packaging\PetClock.iss
+```
+
+### 目录结构 / Project Structure
 
 ```text
 PetClock/
 ├── main.py                      # 应用入口、单实例 IPC 与 --self-test 自检
 ├── requirements.txt             # Python 依赖
+├── docs/images/                 # README 展示图与应用图标（公开安全演示图）
 ├── app/
 │   ├── models.py                # 状态/配置/备忘数据模型与 JSON 持久化
 │   ├── scheduler.py             # 久坐与备忘调度器
@@ -116,21 +248,7 @@ PetClock/
     └── version_info.txt         # Windows PE 版本信息
 ```
 
----
-
-## 打包发布 / Packaging (Windows)
-
-本地构建的 Windows 安装包（如 `release/PetClock_Setup_1.0.0.exe`，约 157 MB）因超过 GitHub 单文件限制未纳入 Git 仓库，可自行按以下步骤构建（或通过 GitHub Releases 单独分发）：
-
-```powershell
-# 1. 使用 PyInstaller 生成 onedir 目录（dist/PetClock/）
-pyinstaller packaging\PetClock.spec
-
-# 2. 使用 Inno Setup 6 编译安装程序（release/PetClock_Setup_1.0.0.exe）
-iscc packaging\PetClock.iss
-```
-
-> 打包前请确保已下载 `data/models/silueta.onnx`，`packaging/PetClock.spec` 会将其一并打入 `assets/models/`。
+</details>
 
 ---
 
