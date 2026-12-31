@@ -1073,7 +1073,7 @@ class CountdownRingWidget(QWidget):
 
         # 7. Crisp large tabular digits
         p.setPen(QColor(t["text_primary"]))
-        time_font = QFont("Segoe UI Variable Display", 30, QFont.Weight.DemiBold)
+        time_font = QFont("Segoe UI", 30, QFont.Weight.DemiBold)
         time_font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.8)
         p.setFont(time_font)
         p.drawText(

@@ -682,7 +682,7 @@ def dock_font(
     weight: QFont.Weight = QFont.Weight.DemiBold,
 ) -> QFont:
     """Create a crisp UI font tailored for compact desktop pet docks."""
-    font = QFont("Segoe UI Variable Text")
+    font = QFont("Segoe UI")
     font.setPointSizeF(size_pt)
     font.setWeight(weight)
     return font

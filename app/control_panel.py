@@ -206,6 +206,30 @@ def _make_hairline() -> QFrame:
     return line
 
 
+def _make_vdivider(height: int = 24) -> QFrame:
+    line = QFrame()
+    line.setObjectName("VDivider")
+    line.setFixedHeight(height)
+    return line
+
+
+def make_dot_icon(color: str, size: int = 8) -> QIcon:
+    """Create a crisp 2x retina solid circle dot QIcon (zero Unicode tofu risk)."""
+    px = size * 2
+    img = QImage(px, px, QImage.Format.Format_ARGB32)
+    img.fill(Qt.GlobalColor.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QBrush(QColor(color)))
+    pad = max(1.5, px * 0.16)
+    p.drawEllipse(QRectF(pad, pad, px - pad * 2.0, px - pad * 2.0))
+    p.end()
+    pix = QPixmap.fromImage(img)
+    pix.setDevicePixelRatio(2.0)
+    return QIcon(pix)
+
+
 def _paint_soft_shadow(
     painter: QPainter,
     rect: QRectF,
@@ -248,8 +272,8 @@ class EventEditorDialog(QDialog):
             Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setWindowTitle("编辑备忘事件" if existing else "新建备忘 / 定时提醒")
-        self.setMinimumWidth(486)
+        self.setWindowTitle("编辑事件" if existing else "新建事件")
+        self.setMinimumWidth(448)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(14, 14, 14, 14)
@@ -258,7 +282,7 @@ class EventEditorDialog(QDialog):
         self.shell.setObjectName("DialogShell")
         lay = QVBoxLayout(self.shell)
         lay.setContentsMargins(22, 18, 22, 20)
-        lay.setSpacing(14)
+        lay.setSpacing(13)
 
         # Header
         hdr = QHBoxLayout()
@@ -266,15 +290,15 @@ class EventEditorDialog(QDialog):
         t = get_tokens(self._theme)
 
         ic_lbl = QLabel()
-        ic_lbl.setFixedSize(28, 28)
+        ic_lbl.setFixedSize(26, 26)
         ic_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ic_lbl.setStyleSheet(
-            f"background-color: {t['accent_soft']}; border: 1px solid {t['accent_border']}; border-radius: 8px;"
+            f"background-color: {t['accent_soft']}; border: none; border-radius: 7px;"
         )
-        ic_lbl.setPixmap(make_icon("calendar", t["accent"], 15, 2.0).pixmap(15, 15))
+        ic_lbl.setPixmap(make_icon("calendar", t["accent"], 14, 2.0).pixmap(14, 14))
         hdr.addWidget(ic_lbl)
 
-        title_lbl = QLabel("编辑备忘事件" if existing else "新建备忘 / 定时提醒")
+        title_lbl = QLabel("编辑事件" if existing else "新建事件")
         title_lbl.setObjectName("DialogTitle")
         hdr.addWidget(title_lbl)
         hdr.addStretch(1)
@@ -284,6 +308,7 @@ class EventEditorDialog(QDialog):
         close_btn.setFixedSize(28, 28)
         close_btn.setIcon(make_icon("close", t["icon_muted"], 13, 2.0))
         close_btn.setIconSize(QSize(13, 13))
+        close_btn.setToolTip("关闭")
         close_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         close_btn.clicked.connect(self.reject)
         hdr.addWidget(close_btn)
@@ -292,19 +317,23 @@ class EventEditorDialog(QDialog):
         lay.addWidget(_make_hairline())
 
         # Event Title
-        lay.addWidget(self._field_label("事件标题"))
+        lay.addWidget(self._field_label("标题"))
         self.title_edit = QLineEdit()
-        self.title_edit.setPlaceholderText("例如：16:30 项目评审会 / 喝一杯水 / 拿快递")
+        self.title_edit.setPlaceholderText("例如：16:30 项目评审 / 喝水")
         lay.addWidget(self.title_edit)
 
         # Interactive Category Pills
-        lay.addWidget(self._field_label("分类标签"))
+        lay.addWidget(self._field_label("分类"))
         cat_row = QHBoxLayout()
         cat_row.setSpacing(7)
         self._cat_btns: dict[str, QPushButton] = {}
         for cat in CATEGORY_COLORS:
             btn = QPushButton(cat)
             btn.setObjectName("CatPillBtn")
+            btn.setFixedHeight(28)
+            btn.setStyleSheet(
+                "QPushButton#CatPillBtn { border-radius: 13px; padding: 4px 12px; }"
+            )
             btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             btn.clicked.connect(lambda _c=False, c=cat: self._select_cat(c))
             cat_row.addWidget(btn)
@@ -313,14 +342,14 @@ class EventEditorDialog(QDialog):
         lay.addLayout(cat_row)
 
         # Reminder Mode
-        lay.addWidget(self._field_label("提醒方式"))
+        lay.addWidget(self._field_label("模式"))
         self.kind_combo = QComboBox()
         self._kind_map: list[tuple[EventKind, str]] = [
-            ("once", "定点提醒（指定日期与时间）"),
-            ("daily", "每日重复（固定时刻）"),
-            ("interval", "间隔循环（每 N 分钟提醒）"),
-            ("countdown", "快捷倒计时（N 分钟后提醒）"),
-            ("note", "普通备忘（仅清单记录，不弹窗）"),
+            ("once", "定点"),
+            ("daily", "每日"),
+            ("interval", "间隔"),
+            ("countdown", "倒计时"),
+            ("note", "备忘"),
         ]
         for _, label in self._kind_map:
             self.kind_combo.addItem(label)
@@ -328,9 +357,9 @@ class EventEditorDialog(QDialog):
         lay.addWidget(self.kind_combo)
 
         # Schedule Stack
-        lay.addWidget(self._field_label("时间设置"))
+        lay.addWidget(self._field_label("时间"))
         self.schedule_stack = QStackedWidget()
-        self.schedule_stack.setFixedHeight(40)
+        self.schedule_stack.setFixedHeight(38)
 
         p_once = QWidget()
         lo = QHBoxLayout(p_once)
@@ -347,8 +376,9 @@ class EventEditorDialog(QDialog):
         ld.setSpacing(14)
         self.time_edit = QTimeEdit(QTime(11, 50))
         self.time_edit.setDisplayFormat("HH:mm")
-        self.time_edit.setMinimumWidth(116)
-        self.workdays_cb = RoundCheckBox("仅工作日（周一至周五）", False, self._theme)
+        self.time_edit.setMinimumWidth(110)
+        self.workdays_cb = RoundCheckBox("仅工作日", False, self._theme)
+        self.workdays_cb.setToolTip("仅周一至周五提醒")
         ld.addWidget(self.time_edit)
         ld.addWidget(self.workdays_cb)
         ld.addStretch(1)
@@ -358,30 +388,35 @@ class EventEditorDialog(QDialog):
         li = QHBoxLayout(p_int)
         li.setContentsMargins(0, 0, 0, 0)
         self.interval_stepper = StepperControl(
-            1, 720, 45, step=5, suffix=" 分钟循环", theme=self._theme
+            1, 720, 45, step=5, suffix="m", theme=self._theme
         )
+        self.interval_stepper.setToolTip("每 N 分钟循环提醒")
         li.addWidget(self.interval_stepper)
+        li.addStretch(1)
         self.schedule_stack.addWidget(p_int)
 
         p_cd = QWidget()
         lc = QHBoxLayout(p_cd)
         lc.setContentsMargins(0, 0, 0, 0)
         self.countdown_stepper = StepperControl(
-            1, 720, 15, step=5, suffix=" 分钟后提醒", theme=self._theme
+            1, 720, 15, step=5, suffix="m", theme=self._theme
         )
+        self.countdown_stepper.setToolTip("N 分钟后提醒")
         lc.addWidget(self.countdown_stepper)
+        lc.addStretch(1)
         self.schedule_stack.addWidget(p_cd)
 
-        p_note = QLabel("仅记录在备忘清单中，随时勾选打卡完成。")
+        p_note = QLabel("不弹窗")
         p_note.setObjectName("MutedText")
+        p_note.setToolTip("仅记录在备忘清单中，随时勾选完成")
         self.schedule_stack.addWidget(p_note)
         lay.addWidget(self.schedule_stack)
 
         # Notes
-        lay.addWidget(self._field_label("补充备注（可选）"))
+        lay.addWidget(self._field_label("备注"))
         self.note_edit = QTextEdit()
-        self.note_edit.setPlaceholderText("弹窗提醒时会一并展示备注内容...")
-        self.note_edit.setMaximumHeight(74)
+        self.note_edit.setPlaceholderText("可选")
+        self.note_edit.setMaximumHeight(68)
         lay.addWidget(self.note_edit)
 
         lay.addSpacing(2)
@@ -395,7 +430,7 @@ class EventEditorDialog(QDialog):
         cancel_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         cancel_btn.clicked.connect(self.reject)
 
-        save_btn = QPushButton("保存事件")
+        save_btn = QPushButton("保存")
         save_btn.setObjectName("PrimaryBtn")
         save_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         save_btn.clicked.connect(self._on_save)
@@ -422,14 +457,17 @@ class EventEditorDialog(QDialog):
         for name, btn in self._cat_btns.items():
             col = CATEGORY_COLORS.get(name, t["accent"])
             if name == cat:
-                bg = hex_to_rgba(col, 0.18 if self._theme == "dark" else 0.13)
+                bg = hex_to_rgba(col, 0.16 if self._theme == "dark" else 0.11)
+                bd = hex_to_rgba(col, 0.45 if self._theme == "dark" else 0.36)
                 btn.setStyleSheet(
                     f"QPushButton#CatPillBtn {{ background-color: {bg}; color: {col}; "
-                    f"border: 1.5px solid {col}; border-radius: 14px; padding: 5px 12px; "
+                    f"border: 1px solid {bd}; border-radius: 13px; padding: 4px 12px; "
                     f"font-size: 12px; font-weight: 600; }}"
                 )
             else:
-                btn.setStyleSheet("")
+                btn.setStyleSheet(
+                    "QPushButton#CatPillBtn { border-radius: 13px; padding: 4px 12px; }"
+                )
 
     def _populate(self, ev: MemoEvent) -> None:
         self.title_edit.setText(ev.title)
@@ -544,11 +582,17 @@ class ControlPanelWindow(QWidget):
     _RESIZE_BORDER = 7
 
     _PAGE_META: list[tuple[str, str]] = [
-        ("久坐提醒", "定时起身，保持轻盈节奏"),
-        ("工位活力", "3D 示范 · 音效语音跟练"),
-        ("备忘事件", "定时提醒与灵感速记"),
-        ("外观设置", "主题、音效与桌面伙伴"),
+        ("久坐提醒", ""),
+        ("工位活力", ""),
+        ("备忘", ""),
+        ("设置", ""),
     ]
+
+    _SOUND_SHORT_LABELS: dict[str, str] = {
+        "kawaii_bubble": "泡泡",
+        "music_box": "八音盒",
+        "marimba_pop": "木琴",
+    }
 
     def __init__(
         self,
@@ -584,6 +628,10 @@ class ControlPanelWindow(QWidget):
 
         self._all_toggles: list[ToggleSwitch] = []
         self._all_steppers: list[StepperControl] = []
+        self._borderless_steppers: list[StepperControl] = []
+        self._audition_btns: list[tuple[QPushButton, IconName]] = []
+        self._stat_chip_icons: list[tuple[QLabel, IconName]] = []
+        self._timer_col_icons: list[tuple[QLabel, IconName]] = []
 
         self._build_ui()
         self._apply_theme_visuals()
@@ -744,7 +792,7 @@ class ControlPanelWindow(QWidget):
         # --- Left Navigation Sidebar ---
         sidebar = QFrame(self.shell)
         sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(216)
+        sidebar.setFixedWidth(202)
         sidebar.setMouseTracking(True)
         sl = QVBoxLayout(sidebar)
         sl.setContentsMargins(14, 18, 14, 16)
@@ -771,10 +819,10 @@ class ControlPanelWindow(QWidget):
 
         st_row = QHBoxLayout()
         st_row.setContentsMargins(0, 0, 0, 0)
-        st_row.setSpacing(5)
+        st_row.setSpacing(6)
         self.side_status_dot = QLabel()
-        self.side_status_dot.setFixedSize(8, 8)
-        self.side_status = QLabel("专注 30:00")
+        self.side_status_dot.setFixedSize(6, 6)
+        self.side_status = QLabel("30:00")
         self.side_status.setObjectName("SideStatus")
         st_row.addWidget(self.side_status_dot)
         st_row.addWidget(self.side_status, 1)
@@ -784,15 +832,15 @@ class ControlPanelWindow(QWidget):
         prof.addLayout(ptxt, 1)
         sl.addLayout(prof)
 
-        sl.addSpacing(16)
+        sl.addSpacing(20)
 
         # Navigation Buttons
         self._nav_btns: list[tuple[QPushButton, IconName]] = []
         nav_specs: list[tuple[str, IconName, int]] = [
-            ("  久坐提醒", "clock", 0),
-            ("  工位活力", "activity", 1),
-            ("  备忘事件", "memo", 2),
-            ("  外观设置", "sliders", 3),
+            ("  专注", "clock", 0),
+            ("  活力", "activity", 1),
+            ("  备忘", "memo", 2),
+            ("  设置", "sliders", 3),
         ]
         self.memo_badge_lbl = QLabel("")
         self.memo_badge_lbl.setObjectName("BadgeCount")
@@ -819,75 +867,68 @@ class ControlPanelWindow(QWidget):
 
         sl.addStretch(1)
 
-        # Bottom Today Health Bento Mini-Card
+        # Bottom Minimal Daily Stat Card (Hero ratio + Slim bar + 3 icon chips)
         stats_card = QFrame()
         stats_card.setObjectName("Card")
+        stats_card.setToolTip("今日健康进度")
         stl = QVBoxLayout(stats_card)
-        stl.setContentsMargins(13, 12, 13, 12)
-        stl.setSpacing(8)
-
-        st_top = QHBoxLayout()
-        st_top.setSpacing(6)
-        st_hdr = QLabel("今日健康")
-        st_hdr.setObjectName("StatHeader")
-        self.stat_date_lbl = QLabel(datetime.now().strftime("%m/%d"))
-        self.stat_date_lbl.setObjectName("StatDate")
-        st_top.addWidget(st_hdr)
-        st_top.addStretch(1)
-        st_top.addWidget(self.stat_date_lbl)
-        stl.addLayout(st_top)
+        stl.setContentsMargins(14, 14, 14, 13)
+        stl.setSpacing(10)
 
         hero_stat = QHBoxLayout()
         hero_stat.setSpacing(5)
         hero_stat.setAlignment(Qt.AlignmentFlag.AlignBottom)
         self.stat_stand_num = QLabel("0")
         self.stat_stand_num.setObjectName("StatHeroNum")
-        st_unit = QLabel("次起身")
-        st_unit.setObjectName("StatUnit")
+        self.stat_stand_num.setToolTip("今日起身次数")
         st_goal = QLabel("/ 8")
         st_goal.setObjectName("StatGoal")
+        st_goal.setToolTip("每日目标 8 次起身")
+        self.stat_date_lbl = QLabel(datetime.now().strftime("%m/%d"))
+        self.stat_date_lbl.setObjectName("StatDate")
         hero_stat.addWidget(self.stat_stand_num)
-        hero_stat.addWidget(st_unit)
-        hero_stat.addStretch(1)
         hero_stat.addWidget(st_goal)
+        hero_stat.addStretch(1)
+        hero_stat.addWidget(self.stat_date_lbl, alignment=Qt.AlignmentFlag.AlignTop)
         stl.addLayout(hero_stat)
 
         self.stand_progress_bar = MiniProgressBar(self._theme)
         stl.addWidget(self.stand_progress_bar)
 
-        self.stat_exercise_lbl = QLabel("微运动 0 项 · 活力 +0")
-        self.stat_exercise_lbl.setObjectName("StatMiniLbl")
-        stl.addWidget(self.stat_exercise_lbl)
-
         stl.addWidget(_make_hairline())
 
         sub_stats = QHBoxLayout()
-        sub_stats.setSpacing(8)
+        sub_stats.setContentsMargins(0, 0, 0, 0)
+        sub_stats.setSpacing(6)
 
-        c1 = QVBoxLayout()
-        c1.setSpacing(1)
-        self.stat_break_val = QLabel("0 分钟")
+        self.stat_exercise_lbl = QLabel("0")
+        self.stat_exercise_lbl.setObjectName("StatMiniVal")
+        self.stat_break_val = QLabel("0m")
         self.stat_break_val.setObjectName("StatMiniVal")
-        c1_l = QLabel("累计休息")
-        c1_l.setObjectName("StatMiniLbl")
-        c1.addWidget(self.stat_break_val)
-        c1.addWidget(c1_l)
-
-        vsep = QFrame()
-        vsep.setObjectName("VDivider")
-
-        c2 = QVBoxLayout()
-        c2.setSpacing(1)
-        self.stat_memo_val = QLabel("0 项")
+        self.stat_memo_val = QLabel("0")
         self.stat_memo_val.setObjectName("StatMiniVal")
-        c2_l = QLabel("完成备忘")
-        c2_l.setObjectName("StatMiniLbl")
-        c2.addWidget(self.stat_memo_val)
-        c2.addWidget(c2_l)
 
-        sub_stats.addLayout(c1, 1)
-        sub_stats.addWidget(vsep)
-        sub_stats.addLayout(c2, 1)
+        chip_specs: list[tuple[IconName, QLabel, str]] = [
+            ("activity", self.stat_exercise_lbl, "微运动"),
+            ("coffee", self.stat_break_val, "累计休息"),
+            ("check", self.stat_memo_val, "完成备忘"),
+        ]
+        for idx_c, (ic_name, val_lbl, tip_lbl) in enumerate(chip_specs):
+            chip = QWidget()
+            chip.setToolTip(tip_lbl)
+            ch_l = QHBoxLayout(chip)
+            ch_l.setContentsMargins(0, 0, 0, 0)
+            ch_l.setSpacing(4)
+            ic_l = QLabel()
+            ic_l.setFixedSize(13, 13)
+            ic_l.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            ch_l.addWidget(ic_l)
+            ch_l.addWidget(val_lbl)
+            sub_stats.addWidget(chip)
+            self._stat_chip_icons.append((ic_l, ic_name))
+            if idx_c < len(chip_specs) - 1:
+                sub_stats.addStretch(1)
+
         stl.addLayout(sub_stats)
 
         sl.addWidget(stats_card)
@@ -898,22 +939,20 @@ class ControlPanelWindow(QWidget):
         main_wrap.setObjectName("MainArea")
         main_wrap.setMouseTracking(True)
         ml = QVBoxLayout(main_wrap)
-        ml.setContentsMargins(26, 18, 24, 20)
-        ml.setSpacing(16)
+        ml.setContentsMargins(28, 20, 26, 22)
+        ml.setSpacing(18)
 
-        # Unified Top Header Strip
+        # Unified Top Header Strip (pure crisp title, zero subtitles)
         header = QHBoxLayout()
-        header.setSpacing(7)
+        header.setSpacing(8)
 
-        title_col = QVBoxLayout()
-        title_col.setSpacing(2)
         self.page_title_lbl = QLabel("久坐提醒")
         self.page_title_lbl.setObjectName("PageTitle")
-        self.page_sub_lbl = QLabel("定时起身，保持轻盈节奏")
+        self.page_sub_lbl = QLabel("")
         self.page_sub_lbl.setObjectName("PageSubtitle")
-        title_col.addWidget(self.page_title_lbl)
-        title_col.addWidget(self.page_sub_lbl)
-        header.addLayout(title_col, 1)
+        self.page_sub_lbl.hide()
+        header.addWidget(self.page_title_lbl)
+        header.addStretch(1)
 
         # Contextual Action Slot (per page)
         self.header_action_stack = QStackedWidget()
@@ -923,26 +962,30 @@ class ControlPanelWindow(QWidget):
         l_p0 = QHBoxLayout(w_p0)
         l_p0.setContentsMargins(0, 0, 0, 0)
         l_p0.addStretch(1)
-        self.next_memo_btn = QPushButton("暂无待触发备忘")
+        self.next_memo_btn = QPushButton("")
         self.next_memo_btn.setObjectName("NextMemoBtn")
+        self.next_memo_btn.setIconSize(QSize(7, 7))
         self.next_memo_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.next_memo_btn.setToolTip("点击前往备忘事件")
+        self.next_memo_btn.setToolTip("点击前往备忘")
         self.next_memo_btn.clicked.connect(lambda: self._switch_page(2))
+        self.next_memo_btn.hide()
         l_p0.addWidget(self.next_memo_btn)
         self.header_action_stack.addWidget(w_p0)
 
         w_p1 = QWidget()
         l_p1 = QHBoxLayout(w_p1)
         l_p1.setContentsMargins(0, 0, 0, 0)
-        l_p1.setSpacing(6)
+        l_p1.setSpacing(8)
         l_p1.addStretch(1)
-        self.ex_vitality_pill = QLabel("0项 · +0活力")
+        self.ex_vitality_pill = QLabel("0 · +0")
         self.ex_vitality_pill.setObjectName("VitalityPill")
+        self.ex_vitality_pill.setToolTip("微运动 0 项 · 活力 +0")
         l_p1.addWidget(self.ex_vitality_pill)
-        self.btn_header_rand_ex = QPushButton(" 随机跟练")
+        self.btn_header_rand_ex = QPushButton(" 随机")
         self.btn_header_rand_ex.setObjectName("PrimaryBtn")
-        self.btn_header_rand_ex.setStyleSheet("padding: 6px 10px;")
+        self.btn_header_rand_ex.setStyleSheet("padding: 6px 12px;")
         self.btn_header_rand_ex.setIconSize(QSize(13, 13))
+        self.btn_header_rand_ex.setToolTip("随机开始一项活血跟练")
         self.btn_header_rand_ex.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_header_rand_ex.clicked.connect(
             lambda: self.scheduler.start_random_exercise()
@@ -954,9 +997,10 @@ class ControlPanelWindow(QWidget):
         l_p2 = QHBoxLayout(w_p2)
         l_p2.setContentsMargins(0, 0, 0, 0)
         l_p2.addStretch(1)
-        self.add_custom_btn = QPushButton(" 新建定时事件")
+        self.add_custom_btn = QPushButton(" 新建")
         self.add_custom_btn.setObjectName("PrimaryBtn")
         self.add_custom_btn.setIconSize(QSize(14, 14))
+        self.add_custom_btn.setToolTip("新建备忘或定时提醒")
         self.add_custom_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.add_custom_btn.clicked.connect(self._on_open_new_event_dialog)
         l_p2.addWidget(self.add_custom_btn)
@@ -967,9 +1011,7 @@ class ControlPanelWindow(QWidget):
 
         header.addWidget(self.header_action_stack)
 
-        h_div = QFrame()
-        h_div.setObjectName("VDivider")
-        h_div.setFixedHeight(18)
+        h_div = _make_vdivider(16)
         header.addWidget(h_div)
 
         # Theme toggle + Minimize + Close
@@ -1052,6 +1094,44 @@ class ControlPanelWindow(QWidget):
         self._apply_theme_visuals()
         self.theme_changed.emit(norm)
 
+    def _style_borderless_stepper(self, st: StepperControl) -> None:
+        """Render StepperControl flush & borderless without nested rectangular frames."""
+        t = get_tokens(self._theme)
+        st.setFixedHeight(30)
+        st.btn_dec.setFixedSize(24, 24)
+        st.btn_inc.setFixedSize(24, 24)
+        st.btn_dec.setIconSize(QSize(11, 11))
+        st.btn_inc.setIconSize(QSize(11, 11))
+        st.val_lbl.setMinimumWidth(34)
+        lay = st.layout()
+        if lay is not None:
+            lay.setContentsMargins(0, 0, 0, 0)
+            lay.setSpacing(2)
+        st.setStyleSheet(
+            f"""
+            QFrame#StepperBox {{
+                background: transparent;
+                border: none;
+            }}
+            QPushButton#StepBtn {{
+                background-color: {t["track_bg"]};
+                border: none;
+                border-radius: 12px;
+            }}
+            QPushButton#StepBtn:hover {{
+                background-color: {t["accent_soft"]};
+            }}
+            QLabel#StepVal {{
+                font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+                font-size: 13px;
+                font-weight: 600;
+                color: {t["text_primary"]};
+                background: transparent;
+                border: none;
+            }}
+            """
+        )
+
     def _apply_theme_visuals(self) -> None:
         t = get_tokens(self._theme)
         self.setStyleSheet("")
@@ -1064,6 +1144,16 @@ class ControlPanelWindow(QWidget):
             sw.set_theme(self._theme)
         for st in self._all_steppers:
             st.set_theme(self._theme)
+        for st in self._borderless_steppers:
+            self._style_borderless_stepper(st)
+
+        # Sidebar mini stat icons & timer row icons
+        for ic_lbl, ic_name in self._stat_chip_icons:
+            ic_lbl.setPixmap(make_icon(ic_name, t["icon_muted"], 13, 1.9).pixmap(13, 13))
+        for ic_lbl, ic_name in self._timer_col_icons:
+            ic_lbl.setPixmap(make_icon(ic_name, t["icon_muted"], 13, 1.9).pixmap(13, 13))
+        if hasattr(self, "_tpl_icon"):
+            self._tpl_icon.setPixmap(make_icon("sparkles", t["icon_muted"], 13, 1.9).pixmap(13, 13))
 
         # Header & action icons
         self.theme_toggle_btn.setIcon(
@@ -1075,15 +1165,22 @@ class ControlPanelWindow(QWidget):
         self.btn_header_rand_ex.setIcon(
             make_icon("shuffle", t["primary_btn_text"], 13, 2.0)
         )
+        if hasattr(self, "_quick_add_btn"):
+            self._quick_add_btn.setIcon(make_icon("plus", t["primary_btn_text"], 15, 2.2))
+        if hasattr(self, "_empty_add_btn"):
+            self._empty_add_btn.setIcon(make_icon("plus", t["accent"], 13, 2.2))
+        self.next_memo_btn.setIcon(make_dot_icon(t["accent"], 7))
 
         self.btn_break_now.setIcon(make_icon("coffee", t["accent"], 14, 2.0))
-        self.btn_stand_done.setIcon(make_icon("check", t["accent_light"], 14, 2.3))
+        self.btn_stand_done.setIcon(make_icon("check", t["accent"], 14, 2.2))
         self.btn_reset.setIcon(make_icon("reset", t["icon_default"], 14, 1.9))
         self.btn_goto_exercise.setIcon(make_icon("activity", t["accent"], 13, 2.0))
-        self.preview_btn.setIcon(make_icon("bell", t["icon_default"], 13, 1.9))
-        self.pos_btn.setIcon(make_icon("location", t["icon_default"], 13, 1.9))
-        self.test_snd_btn.setIcon(make_icon("volume", t["icon_default"], 13, 1.9))
-        self.test_voice_btn.setIcon(make_icon("mic", t["icon_default"], 13, 1.9))
+        self.preview_btn.setIcon(make_icon("bell", t["icon_default"], 14, 1.9))
+        self.pos_btn.setIcon(make_icon("location", t["icon_default"], 14, 1.9))
+        self.test_snd_btn.setIcon(make_icon("volume", t["icon_default"], 14, 1.9))
+        self.test_voice_btn.setIcon(make_icon("mic", t["icon_default"], 14, 1.9))
+        for btn, ic_name in self._audition_btns:
+            btn.setIcon(make_icon(ic_name, t["icon_default"], 14, 1.9))
 
         # Refresh theme & sound style segmented pickers in Settings
         for mode, btn in self._theme_seg_btns.items():
@@ -1113,20 +1210,20 @@ class ControlPanelWindow(QWidget):
         self.update()
 
     # ------------------------------------------------------------------
-    # Page 0: Sedentary Timer (Watch-Grade Dial + Bento Grid Config)
+    # Page 0: Sedentary Timer (Minimalist Watch Dial + Hairline Config Card)
     # ------------------------------------------------------------------
     def _build_timer_page(self) -> QWidget:
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(14)
+        lay.setSpacing(16)
 
-        # Hero Dial Bento Card
+        # Hero Dial Card
         hero = QFrame()
         hero.setObjectName("HeroCard")
         hl = QVBoxLayout(hero)
-        hl.setContentsMargins(20, 12, 20, 14)
-        hl.setSpacing(10)
+        hl.setContentsMargins(24, 24, 24, 22)
+        hl.setSpacing(16)
 
         ring_row = QHBoxLayout()
         ring_row.addStretch(1)
@@ -1135,36 +1232,41 @@ class ControlPanelWindow(QWidget):
         ring_row.addStretch(1)
         hl.addLayout(ring_row)
 
-        # Harmonized Action Dock
+        # Sleek Icon-First Action Dock
         act_row = QHBoxLayout()
-        act_row.setSpacing(9)
+        act_row.setSpacing(10)
         act_row.addStretch(1)
 
         self.btn_toggle_pause = QPushButton(" 暂停")
         self.btn_toggle_pause.setObjectName("PrimaryBtn")
-        self.btn_toggle_pause.setFixedHeight(38)
-        self.btn_toggle_pause.setIconSize(QSize(14, 14))
+        self.btn_toggle_pause.setFixedHeight(36)
+        self.btn_toggle_pause.setIconSize(QSize(13, 13))
+        self.btn_toggle_pause.setToolTip("暂停计时")
         self.btn_toggle_pause.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_toggle_pause.clicked.connect(self.scheduler.toggle_pause)
 
-        self.btn_break_now = QPushButton(" 立即休息")
+        self.btn_break_now = QPushButton(" 休息")
         self.btn_break_now.setObjectName("TintedBtn")
-        self.btn_break_now.setFixedHeight(38)
-        self.btn_break_now.setIconSize(QSize(14, 14))
+        self.btn_break_now.setFixedHeight(36)
+        self.btn_break_now.setIconSize(QSize(13, 13))
+        self.btn_break_now.setToolTip("立即开始休息")
         self.btn_break_now.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_break_now.clicked.connect(self._on_break_action_clicked)
 
-        self.btn_stand_done = QPushButton(" 已起身 +1")
+        self.btn_stand_done = QPushButton(" 起身")
         self.btn_stand_done.setObjectName("GhostBtn")
-        self.btn_stand_done.setFixedHeight(38)
-        self.btn_stand_done.setIconSize(QSize(14, 14))
+        self.btn_stand_done.setFixedHeight(36)
+        self.btn_stand_done.setIconSize(QSize(13, 13))
+        self.btn_stand_done.setToolTip("记为已起身 +1")
         self.btn_stand_done.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_stand_done.clicked.connect(lambda: self.scheduler.complete_stand_up())
 
-        self.btn_reset = QPushButton(" 重置")
+        self.btn_reset = QPushButton()
         self.btn_reset.setObjectName("GhostBtn")
-        self.btn_reset.setFixedHeight(38)
+        self.btn_reset.setFixedSize(36, 36)
+        self.btn_reset.setStyleSheet("padding: 0;")
         self.btn_reset.setIconSize(QSize(14, 14))
+        self.btn_reset.setToolTip("重置计时")
         self.btn_reset.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_reset.clicked.connect(self.scheduler.reset_sit_timer)
 
@@ -1179,17 +1281,21 @@ class ControlPanelWindow(QWidget):
         hl.addLayout(act_row)
         lay.addWidget(hero)
 
-        # Bento Config Card
+        # Single Clean Hairline-Separated Config Card (zero nested boxes)
         cfg = QFrame()
         cfg.setObjectName("Card")
         cl = QVBoxLayout(cfg)
-        cl.setContentsMargins(18, 13, 18, 13)
-        cl.setSpacing(10)
+        cl.setContentsMargins(20, 14, 20, 14)
+        cl.setSpacing(12)
 
-        # Row 1: Interval Presets in Recessed Segmented Track
+        # Row 1: Segmented Interval Presets (unit shown once)
         row_pre = QHBoxLayout()
-        row_pre.setSpacing(12)
-        lbl_pre = QLabel("提醒间隔")
+        row_pre.setSpacing(8)
+        ic_pre = QLabel()
+        ic_pre.setFixedSize(14, 14)
+        self._timer_col_icons.append((ic_pre, "clock"))
+        row_pre.addWidget(ic_pre)
+        lbl_pre = QLabel("间隔")
         lbl_pre.setObjectName("SectionLabel")
         row_pre.addWidget(lbl_pre)
         row_pre.addStretch(1)
@@ -1198,78 +1304,107 @@ class ControlPanelWindow(QWidget):
         seg_track.setObjectName("SegmentedTrack")
         stl = QHBoxLayout(seg_track)
         stl.setContentsMargins(3, 3, 3, 3)
-        stl.setSpacing(3)
+        stl.setSpacing(2)
 
         self._preset_btns: dict[int, QPushButton] = {}
         for mins in (15, 25, 30, 45, 60, 90):
-            b = QPushButton(f"{mins}分")
+            b = QPushButton(f"{mins}")
             b.setObjectName("SegBtn")
+            b.setStyleSheet("padding: 4px 10px;")
+            b.setToolTip(f"{mins} 分钟")
             b.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             b.clicked.connect(lambda _c=False, m=mins: self._apply_sit_interval(m))
             stl.addWidget(b)
             self._preset_btns[mins] = b
         row_pre.addWidget(seg_track)
+
+        unit_lbl = QLabel("min")
+        unit_lbl.setObjectName("MutedText")
+        row_pre.addWidget(unit_lbl)
         cl.addLayout(row_pre)
 
         cl.addWidget(_make_hairline())
 
-        # Row 2: 3 Equal-Width Bento Parameter Tiles
-        tiles_row = QHBoxLayout()
-        tiles_row.setSpacing(10)
+        # Row 2: 3 Borderless Hairline-Separated Parameter Columns
+        cols_row = QHBoxLayout()
+        cols_row.setContentsMargins(0, 2, 0, 2)
+        cols_row.setSpacing(10)
 
-        self.sit_stepper = StepperControl(1, 240, 30, step=5, suffix=" 分钟", theme=self._theme)
+        self.sit_stepper = StepperControl(1, 240, 30, step=5, suffix="m", theme=self._theme)
+        self.sit_stepper.setToolTip("自定义久坐时长（分钟）")
         self.sit_stepper.valueChanged.connect(self._apply_sit_interval)
 
-        self.break_stepper = StepperControl(1, 30, 3, step=1, suffix=" 分钟", theme=self._theme)
+        self.break_stepper = StepperControl(1, 30, 3, step=1, suffix="m", theme=self._theme)
+        self.break_stepper.setToolTip("单次休息时长（分钟）")
         self.break_stepper.valueChanged.connect(self.scheduler.set_break_duration)
 
-        self.snooze_stepper = StepperControl(1, 30, 5, step=1, suffix=" 分钟", theme=self._theme)
+        self.snooze_stepper = StepperControl(1, 30, 5, step=1, suffix="m", theme=self._theme)
+        self.snooze_stepper.setToolTip("稍后推迟时长（分钟）")
         self.snooze_stepper.valueChanged.connect(self._on_snooze_changed)
 
         self._all_steppers.extend([self.sit_stepper, self.break_stepper, self.snooze_stepper])
+        self._borderless_steppers.extend(
+            [self.sit_stepper, self.break_stepper, self.snooze_stepper]
+        )
 
-        for tile_title, stepper in [
-            ("自定义久坐", self.sit_stepper),
-            ("休息时长", self.break_stepper),
-            ("稍后推迟", self.snooze_stepper),
-        ]:
-            tile = QFrame()
-            tile.setObjectName("BentoTile")
-            tl = QVBoxLayout(tile)
-            tl.setContentsMargins(11, 9, 11, 10)
-            tl.setSpacing(7)
-            lbl = QLabel(tile_title)
-            lbl.setObjectName("TileLabel")
-            tl.addWidget(lbl)
-            tl.addWidget(stepper)
-            tiles_row.addWidget(tile, 1)
-        cl.addLayout(tiles_row)
+        col_specs: list[tuple[IconName, str, StepperControl, str]] = [
+            ("timer", "专注", self.sit_stepper, "自定义久坐时长（分钟）"),
+            ("coffee", "休息", self.break_stepper, "单次休息时长（分钟）"),
+            ("clock", "推迟", self.snooze_stepper, "稍后推迟时长（分钟）"),
+        ]
+        for idx_col, (ic_name, col_lbl, stepper, tip) in enumerate(col_specs):
+            col_w = QWidget()
+            col_w.setToolTip(tip)
+            c_lay = QHBoxLayout(col_w)
+            c_lay.setContentsMargins(6, 0, 6, 0)
+            c_lay.setSpacing(5)
+            c_ic = QLabel()
+            c_ic.setFixedSize(13, 13)
+            self._timer_col_icons.append((c_ic, ic_name))
+            c_txt = QLabel(col_lbl)
+            c_txt.setObjectName("TileLabel")
+            c_lay.addWidget(c_ic)
+            c_lay.addWidget(c_txt)
+            c_lay.addStretch(1)
+            c_lay.addWidget(stepper)
+            cols_row.addWidget(col_w, 1)
+            if idx_col < len(col_specs) - 1:
+                cols_row.addWidget(_make_vdivider(22))
+        cl.addLayout(cols_row)
 
         cl.addWidget(_make_hairline())
 
-        # Row 3: Auto-restart toggle + Preview button
+        # Row 3: Auto-restart toggle + Exercise shortcut + Bell preview icon
         row_bot = QHBoxLayout()
         row_bot.setSpacing(10)
         self.auto_restart_sw = ToggleSwitch(True, self._theme)
+        self.auto_restart_sw.setToolTip("休息结束后自动开启下一轮计时")
         self.auto_restart_sw.toggled.connect(self._on_auto_restart_toggled)
         self._all_toggles.append(self.auto_restart_sw)
         row_bot.addWidget(self.auto_restart_sw)
 
-        ar_lbl = QLabel("休息结束后自动开启下一轮计时")
-        ar_lbl.setObjectName("FieldLabel")
+        ar_lbl = QLabel("自动续计")
+        ar_lbl.setObjectName("RowTitle")
+        ar_lbl.setToolTip("休息结束后自动开启下一轮计时")
         row_bot.addWidget(ar_lbl)
         row_bot.addStretch(1)
 
-        self.btn_goto_exercise = QPushButton(" 原地活血操")
+        self.btn_goto_exercise = QPushButton(" 跟练")
         self.btn_goto_exercise.setObjectName("TintedBtn")
+        self.btn_goto_exercise.setFixedHeight(32)
+        self.btn_goto_exercise.setStyleSheet("padding: 4px 12px;")
         self.btn_goto_exercise.setIconSize(QSize(13, 13))
+        self.btn_goto_exercise.setToolTip("原地活血操")
         self.btn_goto_exercise.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.btn_goto_exercise.clicked.connect(lambda: self._switch_page(1))
         row_bot.addWidget(self.btn_goto_exercise)
 
-        self.preview_btn = QPushButton(" 试看提醒")
+        self.preview_btn = QPushButton()
         self.preview_btn.setObjectName("GhostBtn")
-        self.preview_btn.setIconSize(QSize(13, 13))
+        self.preview_btn.setFixedSize(32, 32)
+        self.preview_btn.setStyleSheet("padding: 0;")
+        self.preview_btn.setIconSize(QSize(14, 14))
+        self.preview_btn.setToolTip("试看提醒")
         self.preview_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.preview_btn.clicked.connect(self.scheduler.trigger_stand_test)
         row_bot.addWidget(self.preview_btn)
@@ -1277,30 +1412,30 @@ class ControlPanelWindow(QWidget):
 
         cl.addWidget(_make_hairline())
 
-        # Row 4: Automatic OS away-rest linkage toggle + idle threshold
+        # Row 4: Automatic OS away-rest linkage toggle + borderless threshold stepper
         row_away = QHBoxLayout()
         row_away.setSpacing(10)
         self.auto_away_sw = ToggleSwitch(True, self._theme)
+        self.auto_away_sw.setToolTip("无操作或锁屏时自动联动休息")
         self.auto_away_sw.toggled.connect(self.scheduler.set_auto_away_rest)
         self._all_toggles.append(self.auto_away_sw)
         row_away.addWidget(self.auto_away_sw)
 
-        aw_lbl = QLabel("离开电脑自动联动休息（无操作/锁屏）")
-        aw_lbl.setObjectName("FieldLabel")
+        aw_lbl = QLabel("离席暂停")
+        aw_lbl.setObjectName("RowTitle")
+        aw_lbl.setToolTip("无操作或锁屏时自动联动休息")
         row_away.addWidget(aw_lbl)
         row_away.addStretch(1)
 
-        aw_sub = QLabel("判定")
-        aw_sub.setObjectName("MutedText")
-        row_away.addWidget(aw_sub)
-
         self.away_idle_stepper = StepperControl(
-            1, 30, 2, step=1, suffix=" 分钟", theme=self._theme
+            1, 30, 2, step=1, suffix="m", theme=self._theme
         )
+        self.away_idle_stepper.setToolTip("无操作自动判定时长（分钟）")
         self.away_idle_stepper.valueChanged.connect(
             self.scheduler.set_away_idle_minutes
         )
         self._all_steppers.append(self.away_idle_stepper)
+        self._borderless_steppers.append(self.away_idle_stepper)
         row_away.addWidget(self.away_idle_stepper)
         cl.addLayout(row_away)
 
@@ -1349,45 +1484,51 @@ class ControlPanelWindow(QWidget):
         in_row = QHBoxLayout()
         in_row.setSpacing(8)
         self.quick_title_edit = QLineEdit()
-        self.quick_title_edit.setPlaceholderText("快速记录备忘或待办事项，按 Enter 立即添加...")
+        self.quick_title_edit.setPlaceholderText("速记待办，按 Enter 添加")
         self.quick_title_edit.returnPressed.connect(self._on_quick_add)
         in_row.addWidget(self.quick_title_edit, 1)
 
         self.quick_mode_combo = QComboBox()
-        self.quick_mode_combo.setMinimumWidth(112)
-        self.quick_mode_combo.addItem("普通备忘", ("note", 0))
-        self.quick_mode_combo.addItem("10 分钟后", ("countdown", 10))
-        self.quick_mode_combo.addItem("30 分钟后", ("countdown", 30))
-        self.quick_mode_combo.addItem("60 分钟后", ("countdown", 60))
-        self.quick_mode_combo.addItem("每 45 分钟", ("interval", 45))
+        self.quick_mode_combo.setMinimumWidth(92)
+        self.quick_mode_combo.addItem("备忘", ("note", 0))
+        self.quick_mode_combo.addItem("10m", ("countdown", 10))
+        self.quick_mode_combo.addItem("30m", ("countdown", 30))
+        self.quick_mode_combo.addItem("60m", ("countdown", 60))
+        self.quick_mode_combo.addItem("每 45m", ("interval", 45))
         in_row.addWidget(self.quick_mode_combo)
 
-        q_add = QPushButton("添加")
-        q_add.setObjectName("PrimaryBtn")
-        q_add.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        q_add.clicked.connect(self._on_quick_add)
-        in_row.addWidget(q_add)
+        self._quick_add_btn = QPushButton()
+        self._quick_add_btn.setObjectName("PrimaryBtn")
+        self._quick_add_btn.setFixedSize(36, 36)
+        self._quick_add_btn.setStyleSheet("padding: 0;")
+        self._quick_add_btn.setIconSize(QSize(15, 15))
+        self._quick_add_btn.setToolTip("添加")
+        self._quick_add_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self._quick_add_btn.clicked.connect(self._on_quick_add)
+        in_row.addWidget(self._quick_add_btn)
         ql.addLayout(in_row)
 
         tpl_row = QHBoxLayout()
         tpl_row.setSpacing(6)
-        tl = QLabel("快速模板")
-        tl.setObjectName("MutedText")
-        tpl_row.addWidget(tl)
+        self._tpl_icon = QLabel()
+        self._tpl_icon.setFixedSize(14, 14)
+        self._tpl_icon.setToolTip("快速模板")
+        tpl_row.addWidget(self._tpl_icon)
 
         templates: list[tuple[str, str, EventCategory, EventKind, str, int, bool]] = [
-            ("喝水 · 每45分", "喝一大口温水", "健康", "interval", "", 45, False),
-            ("护眼 · 每60分", "远眺窗外放松眼睛", "健康", "interval", "", 60, False),
+            ("喝水 · 45m", "喝一大口温水", "健康", "interval", "", 45, False),
+            ("护眼 · 60m", "远眺窗外放松眼睛", "健康", "interval", "", 60, False),
             ("午饭 · 11:50", "准备吃午饭休息", "生活", "daily", "11:50", 0, True),
             ("日报 · 17:50", "整理今日工作写日报", "工作", "daily", "17:50", 0, True),
         ]
         for label, t_title, c, k, ts, m, w in templates:
             col = CATEGORY_COLORS.get(c, "#10B981")
-            chip = QPushButton(f"● {label}")
+            chip = QPushButton(f" {label}")
             chip.setObjectName("ChipBtn")
+            chip.setIcon(make_dot_icon(col, 7))
+            chip.setIconSize(QSize(7, 7))
             chip.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             chip.setToolTip(f"一键添加：{t_title}")
-            # Subtle category accent dot via tooltip & clean chip
             chip.setProperty("catColor", col)
             chip.clicked.connect(
                 lambda _x=False, tt=t_title, cc=c, kk=k, tts=ts, mm=m, ww=w: self._add_template(
@@ -1412,9 +1553,9 @@ class ControlPanelWindow(QWidget):
         self._filter_btns: dict[str, QPushButton] = {}
         for key, lbl in [
             ("all", "全部"),
-            ("active", "定时提醒中"),
-            ("notes", "普通备忘"),
-            ("done", "已完成"),
+            ("active", "提醒"),
+            ("notes", "备忘"),
+            ("done", "完成"),
         ]:
             fb = QPushButton(lbl)
             fb.setObjectName("FilterBtn")
@@ -1436,7 +1577,7 @@ class ControlPanelWindow(QWidget):
         self.events_container = QWidget()
         self.events_container.setObjectName("EventsContainer")
         self.events_layout = QVBoxLayout(self.events_container)
-        self.events_layout.setContentsMargins(0, 0, 6, 4)
+        self.events_layout.setContentsMargins(0, 0, 2, 4)
         self.events_layout.setSpacing(8)
         self.events_layout.addStretch(1)
         scroll.setWidget(self.events_container)
@@ -1516,7 +1657,8 @@ class ControlPanelWindow(QWidget):
             else:
                 filtered.append(ev)
 
-        self.memo_count_label.setText(f"共 {len(filtered)} 项")
+        self.memo_count_label.setText(str(len(filtered)))
+        self.memo_count_label.setToolTip(f"共 {len(filtered)} 项")
 
         if not filtered:
             self.events_layout.insertWidget(0, self._build_empty_state())
@@ -1531,8 +1673,8 @@ class ControlPanelWindow(QWidget):
         box = QFrame()
         box.setObjectName("EmptyCard")
         vl = QVBoxLayout(box)
-        vl.setContentsMargins(24, 42, 24, 42)
-        vl.setSpacing(10)
+        vl.setContentsMargins(24, 48, 24, 48)
+        vl.setSpacing(12)
         vl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         emblem = QFrame()
@@ -1542,20 +1684,24 @@ class ControlPanelWindow(QWidget):
         el.setContentsMargins(0, 0, 0, 0)
         ic = QLabel()
         ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        ic.setPixmap(make_icon("sparkles", t["accent"], 22, 1.8).pixmap(22, 22))
+        ic.setPixmap(make_icon("sparkles", t["accent"], 20, 1.8).pixmap(20, 20))
         el.addWidget(ic)
         vl.addWidget(emblem, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        et = QLabel("暂无备忘事件")
+        et = QLabel("暂无备忘")
         et.setObjectName("EmptyTitle")
         et.setAlignment(Qt.AlignmentFlag.AlignCenter)
         vl.addWidget(et)
 
-        es = QLabel("在上方命令栏速记待办，或点击快速模板 / 右上角「新建定时事件」添加提醒")
-        es.setObjectName("EmptySub")
-        es.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        es.setWordWrap(True)
-        vl.addWidget(es)
+        self._empty_add_btn = QPushButton(" 新建")
+        self._empty_add_btn.setObjectName("TintedBtn")
+        self._empty_add_btn.setIcon(make_icon("plus", t["accent"], 13, 2.2))
+        self._empty_add_btn.setIconSize(QSize(13, 13))
+        self._empty_add_btn.setFixedHeight(32)
+        self._empty_add_btn.setStyleSheet("padding: 4px 14px;")
+        self._empty_add_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self._empty_add_btn.clicked.connect(self._on_open_new_event_dialog)
+        vl.addWidget(self._empty_add_btn, alignment=Qt.AlignmentFlag.AlignCenter)
         return box
 
     def _create_event_row(self, ev: MemoEvent, now: datetime) -> QFrame:
@@ -1665,7 +1811,7 @@ class ControlPanelWindow(QWidget):
         return row
 
     # ------------------------------------------------------------------
-    # Page 2: Appearance & System Settings (macOS Grouped Cards)
+    # Page 3: Appearance & System Settings (Ultra-Clean Minimalist Rows)
     # ------------------------------------------------------------------
     def _build_settings_page(self) -> QWidget:
         scroll = QScrollArea()
@@ -1673,27 +1819,23 @@ class ControlPanelWindow(QWidget):
         page = QWidget()
         page.setObjectName("EventsContainer")
         lay = QVBoxLayout(page)
-        lay.setContentsMargins(0, 0, 8, 8)
+        lay.setContentsMargins(0, 0, 8, 12)
         lay.setSpacing(14)
 
         # Card 1: Theme + Pet Style Visual Picker
         style_card = QFrame()
         style_card.setObjectName("Card")
         scl = QVBoxLayout(style_card)
-        scl.setContentsMargins(14, 15, 14, 16)
-        scl.setSpacing(12)
+        scl.setContentsMargins(18, 16, 18, 16)
+        scl.setSpacing(14)
 
-        # Theme Switcher Row
+        # Theme Switcher Row (zero subtitle!)
         th_row = QHBoxLayout()
-        th_col = QVBoxLayout()
-        th_col.setSpacing(2)
-        th_t = QLabel("界面外观")
+        th_t = QLabel("外观")
         th_t.setObjectName("RowTitle")
-        th_s = QLabel("浅色陶瓷 / 深邃曜石")
-        th_s.setObjectName("RowSub")
-        th_col.addWidget(th_t)
-        th_col.addWidget(th_s)
-        th_row.addLayout(th_col, 1)
+        th_t.setToolTip("切换浅色陶瓷 / 深邃曜石主题")
+        th_row.addWidget(th_t)
+        th_row.addStretch(1)
 
         th_track = QFrame()
         th_track.setObjectName("SegmentedTrack")
@@ -1701,9 +1843,13 @@ class ControlPanelWindow(QWidget):
         ttl.setContentsMargins(3, 3, 3, 3)
         ttl.setSpacing(3)
         self._theme_seg_btns: dict[str, QPushButton] = {}
-        for mode, lbl in [("light", "浅色陶瓷"), ("dark", "深邃曜石")]:
+        for mode, lbl, tip in [
+            ("light", "浅色", "浅色陶瓷主题"),
+            ("dark", "深色", "深邃曜石主题"),
+        ]:
             tb = QPushButton(lbl)
             tb.setObjectName("SegBtn")
+            tb.setToolTip(tip)
             tb.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             tb.clicked.connect(lambda _c=False, m=mode: self._set_theme(m))
             ttl.addWidget(tb)
@@ -1713,13 +1859,28 @@ class ControlPanelWindow(QWidget):
 
         scl.addWidget(_make_hairline())
 
-        slbl = QLabel("桌宠精灵形态")
-        slbl.setObjectName("SectionLabel")
-        scl.addWidget(slbl)
+        slbl_row = QHBoxLayout()
+        slbl = QLabel("伙伴")
+        slbl.setObjectName("RowTitle")
+        slbl_row.addWidget(slbl)
+        slbl_row.addStretch(1)
+        self.btn_open_avatar_studio = QPushButton(" 形象工坊")
+        self.btn_open_avatar_studio.setObjectName("GhostBtn")
+        self.btn_open_avatar_studio.setFixedHeight(30)
+        self.btn_open_avatar_studio.setStyleSheet("padding: 4px 12px; font-size: 12px;")
+        self.btn_open_avatar_studio.setIcon(
+            make_icon("sparkles", get_tokens(self._theme)["accent"], 13, 2.0)
+        )
+        self.btn_open_avatar_studio.setIconSize(QSize(13, 13))
+        self.btn_open_avatar_studio.setToolTip("支持任意照片智能去背、贴纸/亚克力立牌包装与 2.5D 活体动效")
+        self.btn_open_avatar_studio.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_open_avatar_studio.clicked.connect(self.open_custom_avatar_studio)
+        slbl_row.addWidget(self.btn_open_avatar_studio)
+        scl.addLayout(slbl_row)
 
         cards_grid = QGridLayout()
         cards_grid.setContentsMargins(0, 0, 0, 0)
-        cards_grid.setSpacing(7)
+        cards_grid.setSpacing(8)
         for col_idx in range(4):
             cards_grid.setColumnStretch(col_idx, 1)
         self._style_cards: dict[str, QPushButton] = {}
@@ -1727,22 +1888,23 @@ class ControlPanelWindow(QWidget):
         style_card_specs: list[tuple[str, str, str]] = [
             (k, get_pet_spec(k).name, get_pet_spec(k).subtitle)
             for k in BUILTIN_PET_STYLES
-        ] + [("custom", "自定义形象", "抠图 · 活体工坊")]
+        ] + [("custom", "自定义", "抠图 · 活体工坊")]
 
         for idx, (key, name, desc) in enumerate(style_card_specs):
             btn = QPushButton()
             btn.setObjectName("StyleCard")
+            btn.setToolTip(desc)
             btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-            btn.setMinimumHeight(108)
+            btn.setMinimumHeight(92)
             bl = QVBoxLayout(btn)
-            bl.setContentsMargins(5, 6, 5, 8)
-            bl.setSpacing(3)
+            bl.setContentsMargins(7, 7, 7, 9)
+            bl.setSpacing(2)
 
             top_badge = QHBoxLayout()
-            top_badge.setContentsMargins(0, 0, 2, 0)
+            top_badge.setContentsMargins(0, 0, 0, 0)
             top_badge.addStretch(1)
             chk = QLabel()
-            chk.setFixedSize(18, 18)
+            chk.setFixedSize(16, 16)
             chk.setAlignment(Qt.AlignmentFlag.AlignCenter)
             chk.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             top_badge.addWidget(chk)
@@ -1753,24 +1915,18 @@ class ControlPanelWindow(QWidget):
             thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
             thumb.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             if key in BUILTIN_PET_STYLES:
-                thumb.setPixmap(make_style_preview_pixmap(key, 52))
+                thumb.setPixmap(make_style_preview_pixmap(key, 48))
             else:
                 self._custom_skin_thumb = thumb
-                thumb.setPixmap(make_icon("image", "#8891A5", 28, 1.5).pixmap(28, 28))
-            thumb.setFixedHeight(54)
+                thumb.setPixmap(make_icon("image", "#8891A5", 26, 1.5).pixmap(26, 26))
+            thumb.setFixedHeight(50)
             bl.addWidget(thumb)
 
             t1 = QLabel(name)
             t1.setObjectName("StyleTitle")
             t1.setAlignment(Qt.AlignmentFlag.AlignCenter)
             t1.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-            t2 = QLabel(desc)
-            t2.setObjectName("StyleDesc")
-            t2.setStyleSheet("font-size: 10px;")
-            t2.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            t2.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             bl.addWidget(t1)
-            bl.addWidget(t2)
 
             if key == "custom":
                 btn.clicked.connect(self._on_custom_card_clicked)
@@ -1779,45 +1935,33 @@ class ControlPanelWindow(QWidget):
             cards_grid.addWidget(btn, idx // 4, idx % 4)
             self._style_cards[key] = btn
         scl.addLayout(cards_grid)
-
-        studio_row = QHBoxLayout()
-        studio_row.setContentsMargins(0, 4, 0, 0)
-        studio_row.setSpacing(8)
-        self._custom_studio_hint = QLabel("支持任意照片智能去背、白边贴纸/亚克力立牌包装与 2.5D 果冻活体动效")
-        self._custom_studio_hint.setObjectName("RowSub")
-        self._custom_studio_hint.setWordWrap(True)
-        studio_row.addWidget(self._custom_studio_hint, 1)
-
-        self.btn_open_avatar_studio = QPushButton(" 打开形象工坊")
-        self.btn_open_avatar_studio.setObjectName("GhostBtn")
-        self.btn_open_avatar_studio.setIcon(make_icon("sparkles", get_tokens(self._theme)["accent"], 13, 2.0))
-        self.btn_open_avatar_studio.setIconSize(QSize(13, 13))
-        self.btn_open_avatar_studio.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.btn_open_avatar_studio.clicked.connect(self.open_custom_avatar_studio)
-        studio_row.addWidget(self.btn_open_avatar_studio)
-        scl.addLayout(studio_row)
         lay.addWidget(style_card)
 
-        # Card 2: Display & Interaction Settings
+        # Card 2: Display & Interaction Settings (single clean line per row!)
         disp_card = QFrame()
         disp_card.setObjectName("Card")
         dl = QVBoxLayout(disp_card)
-        dl.setContentsMargins(18, 15, 18, 15)
+        dl.setContentsMargins(18, 14, 18, 14)
         dl.setSpacing(12)
 
         r_name = QHBoxLayout()
         r_name.setSpacing(12)
-        n_lbl = QLabel("桌宠昵称")
+        n_lbl = QLabel("昵称")
         n_lbl.setObjectName("RowTitle")
+        n_lbl.setMinimumWidth(46)
         r_name.addWidget(n_lbl)
         self.name_edit = QLineEdit()
-        self.name_edit.setMaximumWidth(176)
+        self.name_edit.setMaximumWidth(190)
+        self.name_edit.setToolTip("桌宠昵称")
         self.name_edit.editingFinished.connect(self._on_name_changed)
         r_name.addWidget(self.name_edit)
         r_name.addStretch(1)
-        self.pos_btn = QPushButton(" 重置位置到右下角")
+        self.pos_btn = QPushButton()
         self.pos_btn.setObjectName("GhostBtn")
-        self.pos_btn.setIconSize(QSize(13, 13))
+        self.pos_btn.setFixedSize(32, 32)
+        self.pos_btn.setStyleSheet("padding: 0;")
+        self.pos_btn.setIconSize(QSize(14, 14))
+        self.pos_btn.setToolTip("重置位置到右下角")
         self.pos_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.pos_btn.clicked.connect(self.reset_pet_pos_requested.emit)
         r_name.addWidget(self.pos_btn)
@@ -1827,15 +1971,16 @@ class ControlPanelWindow(QWidget):
 
         r_sc = QHBoxLayout()
         r_sc.setSpacing(12)
-        sc_lbl = QLabel("显示尺寸")
+        sc_lbl = QLabel("尺寸")
         sc_lbl.setObjectName("RowTitle")
-        sc_lbl.setMinimumWidth(62)
+        sc_lbl.setMinimumWidth(46)
+        sc_lbl.setToolTip("桌宠显示尺寸")
         r_sc.addWidget(sc_lbl)
         self.scale_slider = QSlider(Qt.Orientation.Horizontal)
         self.scale_slider.setRange(75, 160)
         self.scale_val_lbl = QLabel("100%")
         self.scale_val_lbl.setObjectName("ValuePill")
-        self.scale_val_lbl.setMinimumWidth(48)
+        self.scale_val_lbl.setMinimumWidth(46)
         self.scale_val_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.scale_slider.valueChanged.connect(self._on_scale_changed)
         r_sc.addWidget(self.scale_slider, 1)
@@ -1846,15 +1991,16 @@ class ControlPanelWindow(QWidget):
 
         r_op = QHBoxLayout()
         r_op.setSpacing(12)
-        op_lbl = QLabel("不透明度")
+        op_lbl = QLabel("透明")
         op_lbl.setObjectName("RowTitle")
-        op_lbl.setMinimumWidth(62)
+        op_lbl.setMinimumWidth(46)
+        op_lbl.setToolTip("桌宠不透明度")
         r_op.addWidget(op_lbl)
         self.opacity_slider = QSlider(Qt.Orientation.Horizontal)
         self.opacity_slider.setRange(50, 100)
         self.opacity_val_lbl = QLabel("100%")
         self.opacity_val_lbl.setObjectName("ValuePill")
-        self.opacity_val_lbl.setMinimumWidth(48)
+        self.opacity_val_lbl.setMinimumWidth(46)
         self.opacity_val_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.opacity_slider.valueChanged.connect(self._on_opacity_changed)
         r_op.addWidget(self.opacity_slider, 1)
@@ -1863,19 +2009,16 @@ class ControlPanelWindow(QWidget):
 
         dl.addWidget(_make_hairline())
         self.on_top_sw = self._add_toggle_row(
-            dl, "始终置顶显示", "悬浮在其他窗口上方", self._on_top_toggled
+            dl, "置顶", "始终悬浮在其他窗口上方", self._on_top_toggled
         )
         dl.addWidget(_make_hairline())
+
         dock_row = QHBoxLayout()
-        dock_col = QVBoxLayout()
-        dock_col.setSpacing(2)
-        dock_t = QLabel("底部快捷时钟条")
+        dock_t = QLabel("导航栏")
         dock_t.setObjectName("RowTitle")
-        dock_s = QLabel("悬浮在桌宠下方，不遮挡形象")
-        dock_s.setObjectName("RowSub")
-        dock_col.addWidget(dock_t)
-        dock_col.addWidget(dock_s)
-        dock_row.addLayout(dock_col, 1)
+        dock_t.setToolTip("悬浮在桌宠下方的底部快捷时钟条")
+        dock_row.addWidget(dock_t)
+        dock_row.addStretch(1)
 
         dock_track = QFrame()
         dock_track.setObjectName("SegmentedTrack")
@@ -1886,44 +2029,41 @@ class ControlPanelWindow(QWidget):
         for dm_key, dm_lbl in [("always", "常显"), ("hover", "悬停"), ("hidden", "隐藏")]:
             db = QPushButton(dm_lbl)
             db.setObjectName("SegBtn")
+            db.setToolTip(f"导航栏：{dm_lbl}")
             db.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             db.clicked.connect(lambda _c=False, k=dm_key: self._on_dock_mode_selected(k))
             dtl.addWidget(db)
             self._dock_mode_btns[dm_key] = db
         dock_row.addWidget(dock_track)
         dl.addLayout(dock_row)
+
         dl.addWidget(_make_hairline())
         self.roam_sw = self._add_toggle_row(
-            dl, "自由漫步与玩耍动作", "允许自主散步与互动", self._on_roam_toggled
+            dl, "自由漫步", "允许自主散步与玩耍动作", self._on_roam_toggled
         )
         lay.addWidget(disp_card)
 
-        # Card 3: Sound & Voice & System Settings
+        # Card 3: Sound & Voice & System Settings (single clean line per row!)
         sys_card = QFrame()
         sys_card.setObjectName("Card")
         syl = QVBoxLayout(sys_card)
-        syl.setContentsMargins(18, 15, 18, 15)
+        syl.setContentsMargins(18, 14, 18, 14)
         syl.setSpacing(12)
 
         self.sound_sw = self._add_toggle_row(
             syl,
-            "提醒与气泡可爱音效",
+            "提示音",
             "久坐、备忘、休息及气泡弹窗时播放可爱提示音",
             self._on_sound_toggled,
         )
         syl.addWidget(_make_hairline())
 
-        # Cute Reminder Sound Style Segmented Picker + Quick Audition Chips
         snd_style_row = QHBoxLayout()
-        snd_style_col = QVBoxLayout()
-        snd_style_col.setSpacing(2)
-        snd_style_t = QLabel("提醒音效风格")
+        snd_style_t = QLabel("音色")
         snd_style_t.setObjectName("RowTitle")
-        snd_style_s = QLabel("点击切换并立即试听")
-        snd_style_s.setObjectName("RowSub")
-        snd_style_col.addWidget(snd_style_t)
-        snd_style_col.addWidget(snd_style_s)
-        snd_style_row.addLayout(snd_style_col, 1)
+        snd_style_t.setToolTip("提醒音效风格（点击切换并立即试听）")
+        snd_style_row.addWidget(snd_style_t)
+        snd_style_row.addStretch(1)
 
         snd_track = QFrame()
         snd_track.setObjectName("SegmentedTrack")
@@ -1932,9 +2072,10 @@ class ControlPanelWindow(QWidget):
         snd_tl.setSpacing(3)
         self._sound_style_btns: dict[str, QPushButton] = {}
         for st_key, st_label, st_desc in SOUND_STYLE_OPTIONS:
-            sb = QPushButton(st_label)
+            short_lbl = self._SOUND_SHORT_LABELS.get(st_key, st_label)
+            sb = QPushButton(short_lbl)
             sb.setObjectName("SegBtn")
-            sb.setToolTip(st_desc)
+            sb.setToolTip(f"{st_label}：{st_desc}")
             sb.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             sb.clicked.connect(lambda _c=False, k=st_key: self._on_select_sound_style(k))
             snd_tl.addWidget(sb)
@@ -1942,22 +2083,28 @@ class ControlPanelWindow(QWidget):
         snd_style_row.addWidget(snd_track)
         syl.addLayout(snd_style_row)
 
+        syl.addWidget(_make_hairline())
+
         aud_row = QHBoxLayout()
         aud_row.setSpacing(6)
-        aud_lbl = QLabel("快捷试听")
-        aud_lbl.setObjectName("MutedText")
+        aud_lbl = QLabel("试听")
+        aud_lbl.setObjectName("RowTitle")
+        aud_lbl.setToolTip("快捷试听各类提醒音效")
         aud_row.addWidget(aud_lbl)
         aud_row.addStretch(1)
-        for chip_lbl, slot in [
+        self._audition_btns = []
+        for ic_name, tip, slot in [
             (
-                "久坐提醒",
+                "timer",
+                "试听久坐提醒",
                 lambda: play_stand_alert(
                     self.state.settings.sound_volume,
                     style=self.state.settings.reminder_sound_style,
                 ),
             ),
             (
-                "备忘提醒",
+                "memo",
+                "试听备忘提醒",
                 lambda: play_memo_alert(
                     self.state.settings.sound_volume,
                     style=self.state.settings.reminder_sound_style,
@@ -1965,7 +2112,8 @@ class ControlPanelWindow(QWidget):
                 ),
             ),
             (
-                "气泡轻音",
+                "sparkles",
+                "试听气泡轻音",
                 lambda: play_popup_chime(
                     self.state.settings.sound_volume * 0.85,
                     style=self.state.settings.reminder_sound_style,
@@ -1973,49 +2121,59 @@ class ControlPanelWindow(QWidget):
                 ),
             ),
             (
-                "休息完成",
+                "coffee",
+                "试听休息完成",
                 lambda: play_break_done(
                     self.state.settings.sound_volume,
                     style=self.state.settings.reminder_sound_style,
                 ),
             ),
         ]:
-            chip = QPushButton(chip_lbl)
-            chip.setObjectName("ChipBtn")
+            chip = QPushButton()
+            chip.setObjectName("GhostBtn")
+            chip.setFixedSize(32, 32)
+            chip.setStyleSheet("padding: 0;")
+            chip.setIconSize(QSize(14, 14))
+            chip.setToolTip(tip)
             chip.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             chip.clicked.connect(slot)
             aud_row.addWidget(chip)
+            self._audition_btns.append((chip, ic_name))
         syl.addLayout(aud_row)
 
         syl.addWidget(_make_hairline())
         self.ex_sound_sw = self._add_toggle_row(
-            syl, "跟练动作音效", "动作切换、闭眼/睁眼节拍音", self._on_ex_sound_toggled
+            syl, "节拍音", "跟练动作切换、闭眼/睁眼节拍音", self._on_ex_sound_toggled
         )
         syl.addWidget(_make_hairline())
         self.ex_voice_sw = self._add_toggle_row(
-            syl, "跟练语音播报", "动作引导与睁眼闭眼中文语音", self._on_ex_voice_toggled
+            syl, "语音引导", "动作引导与睁眼闭眼中文语音", self._on_ex_voice_toggled
         )
         syl.addWidget(_make_hairline())
 
         r_vol = QHBoxLayout()
-        r_vol.setSpacing(8)
-        v_lbl = QLabel("提示音量")
+        r_vol.setSpacing(10)
+        v_lbl = QLabel("音量")
         v_lbl.setObjectName("RowTitle")
-        v_lbl.setMinimumWidth(62)
+        v_lbl.setMinimumWidth(46)
+        v_lbl.setToolTip("提示音与语音音量")
         r_vol.addWidget(v_lbl)
         self.vol_slider = QSlider(Qt.Orientation.Horizontal)
         self.vol_slider.setRange(15, 100)
         self.vol_val_lbl = QLabel("75%")
         self.vol_val_lbl.setObjectName("ValuePill")
-        self.vol_val_lbl.setMinimumWidth(48)
+        self.vol_val_lbl.setMinimumWidth(46)
         self.vol_val_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.vol_slider.valueChanged.connect(self._on_vol_changed)
         r_vol.addWidget(self.vol_slider, 1)
         r_vol.addWidget(self.vol_val_lbl)
 
-        self.test_snd_btn = QPushButton(" 试听音效")
+        self.test_snd_btn = QPushButton()
         self.test_snd_btn.setObjectName("GhostBtn")
-        self.test_snd_btn.setIconSize(QSize(13, 13))
+        self.test_snd_btn.setFixedSize(32, 32)
+        self.test_snd_btn.setStyleSheet("padding: 0;")
+        self.test_snd_btn.setIconSize(QSize(14, 14))
+        self.test_snd_btn.setToolTip("试听提示音")
         self.test_snd_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.test_snd_btn.clicked.connect(
             lambda: play_stand_alert(
@@ -2025,9 +2183,12 @@ class ControlPanelWindow(QWidget):
         )
         r_vol.addWidget(self.test_snd_btn)
 
-        self.test_voice_btn = QPushButton(" 试听语音")
+        self.test_voice_btn = QPushButton()
         self.test_voice_btn.setObjectName("GhostBtn")
-        self.test_voice_btn.setIconSize(QSize(13, 13))
+        self.test_voice_btn.setFixedSize(32, 32)
+        self.test_voice_btn.setStyleSheet("padding: 0;")
+        self.test_voice_btn.setIconSize(QSize(14, 14))
+        self.test_voice_btn.setToolTip("试听语音引导")
         self.test_voice_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.test_voice_btn.clicked.connect(
             lambda: speak_sample(self.state.settings.sound_volume)
@@ -2037,7 +2198,7 @@ class ControlPanelWindow(QWidget):
 
         syl.addWidget(_make_hairline())
         self.autostart_sw = self._add_toggle_row(
-            syl, "Windows 开机自动启动", "登录后自动启动", self._on_autostart_toggled
+            syl, "开机自启", "登录 Windows 后自动启动", self._on_autostart_toggled
         )
         self.autostart_sw.setChecked(is_autostart_enabled())
         lay.addWidget(sys_card)
@@ -2047,20 +2208,17 @@ class ControlPanelWindow(QWidget):
         return scroll
 
     def _add_toggle_row(
-        self, parent_lay: QVBoxLayout, title: str, subtitle: str, slot
+        self, parent_lay: QVBoxLayout, title: str, tooltip: str, slot
     ) -> ToggleSwitch:
         row = QHBoxLayout()
         row.setSpacing(12)
-        col = QVBoxLayout()
-        col.setSpacing(2)
         t = QLabel(title)
         t.setObjectName("RowTitle")
-        s = QLabel(subtitle)
-        s.setObjectName("RowSub")
-        col.addWidget(t)
-        col.addWidget(s)
-        row.addLayout(col, 1)
+        t.setToolTip(tooltip)
+        row.addWidget(t)
+        row.addStretch(1)
         sw = ToggleSwitch(False, self._theme)
+        sw.setToolTip(tooltip)
         sw.toggled.connect(slot)
         self._all_toggles.append(sw)
         row.addWidget(sw)
@@ -2222,14 +2380,18 @@ class ControlPanelWindow(QWidget):
         self.stat_date_lbl.setText(datetime.now().strftime("%m/%d"))
         self.stat_stand_num.setText(str(st.stand_count))
         self.stand_progress_bar.set_progress(min(1.0, st.stand_count / 8.0))
-        self.stat_exercise_lbl.setText(
+        self.stat_exercise_lbl.setText(str(st.exercise_count))
+        self.stat_exercise_lbl.setToolTip(
             f"微运动 {st.exercise_count} 项 · 活力 +{st.vitality_points}"
         )
-        self.ex_vitality_pill.setText(
-            f"{st.exercise_count}项 · +{st.vitality_points}活力"
+        self.ex_vitality_pill.setText(f"{st.exercise_count} · +{st.vitality_points}")
+        self.ex_vitality_pill.setToolTip(
+            f"微运动 {st.exercise_count} 项 · 活力 +{st.vitality_points}"
         )
-        self.stat_break_val.setText(f"{st.break_minutes} 分钟")
-        self.stat_memo_val.setText(f"{st.memo_completed} 项")
+        self.stat_break_val.setText(f"{st.break_minutes}m")
+        self.stat_break_val.setToolTip(f"累计休息 {st.break_minutes} 分钟")
+        self.stat_memo_val.setText(str(st.memo_completed))
+        self.stat_memo_val.setToolTip(f"完成备忘 {st.memo_completed} 项")
 
         pending_cnt = sum(1 for e in self.state.events if not e.completed)
         if pending_cnt > 0:
@@ -2249,90 +2411,108 @@ class ControlPanelWindow(QWidget):
             self.ring.set_state(
                 self.scheduler.progress,
                 rem,
-                "距离下次起身",
+                "",
                 t["accent_light"],
                 t["accent_cyan"],
-                badge_text="专注计时",
-                eta_text=f"预计 {eta_str} 起身",
+                badge_text="专注",
+                eta_text=eta_str,
             )
+            self.ring.setToolTip(f"预计 {eta_str} 起身")
             self.side_status_dot.setStyleSheet(
-                f"background-color: {t['accent_light']}; border-radius: 4px;"
+                f"background-color: {t['accent_light']}; border-radius: 3px;"
             )
-            self.side_status.setText(f"专注 · {rem}")
+            self.side_status.setText(rem)
+            self.side_status.setToolTip(f"专注 · {rem}")
             self.btn_toggle_pause.setText(" 暂停")
-            self.btn_toggle_pause.setIcon(make_icon("pause", t["primary_btn_text"], 14))
+            self.btn_toggle_pause.setToolTip("暂停计时")
+            self.btn_toggle_pause.setIcon(make_icon("pause", t["primary_btn_text"], 13))
             self.btn_toggle_pause.setEnabled(True)
-            self.btn_break_now.setText(" 立即休息")
-            self.btn_break_now.setIcon(make_icon("coffee", t["accent"], 14, 2.0))
+            self.btn_break_now.setText(" 休息")
+            self.btn_break_now.setToolTip("立即开始休息")
+            self.btn_break_now.setIcon(make_icon("coffee", t["accent"], 13, 2.0))
         elif phase == "paused":
             self.ring.set_state(
                 self.scheduler.progress,
                 rem,
-                "计时已暂停",
+                "",
                 "#94A3B8",
                 "#64748B",
-                badge_text="已暂停",
-                eta_text="点击继续倒计时",
+                badge_text="暂停",
+                eta_text="—",
             )
-            self.side_status_dot.setStyleSheet("background-color: #94A3B8; border-radius: 4px;")
-            self.side_status.setText(f"暂停 · {rem}")
+            self.ring.setToolTip("计时已暂停，点击继续")
+            self.side_status_dot.setStyleSheet("background-color: #94A3B8; border-radius: 3px;")
+            self.side_status.setText(rem)
+            self.side_status.setToolTip(f"已暂停 · {rem}")
             self.btn_toggle_pause.setText(" 继续")
-            self.btn_toggle_pause.setIcon(make_icon("play", t["primary_btn_text"], 14))
+            self.btn_toggle_pause.setToolTip("继续倒计时")
+            self.btn_toggle_pause.setIcon(make_icon("play", t["primary_btn_text"], 13))
             self.btn_toggle_pause.setEnabled(True)
-            self.btn_break_now.setText(" 立即休息")
-            self.btn_break_now.setIcon(make_icon("coffee", t["accent"], 14, 2.0))
+            self.btn_break_now.setText(" 休息")
+            self.btn_break_now.setToolTip("立即开始休息")
+            self.btn_break_now.setIcon(make_icon("coffee", t["accent"], 13, 2.0))
         elif phase == "exercising":
             cur_ex = self.scheduler.current_exercise()
-            ex_name = cur_ex.name if cur_ex is not None else "工位活血操"
+            ex_name = cur_ex.name if cur_ex is not None else "活血操"
             cat_hex = (
-                EXERCISE_CATEGORY_COLORS.get(cur_ex.category, "#10B981")
+                EXERCISE_CATEGORY_COLORS.get(cur_ex.category, t["accent"])
                 if cur_ex is not None
-                else "#10B981"
+                else t["accent"]
             )
             is_ex_paused = self.scheduler.exercise_paused
             is_prepping = self.scheduler.is_exercise_prepping()
             badge_ex = (
-                "跟练暂停"
+                "暂停"
                 if is_ex_paused
-                else ("准备姿势" if is_prepping else "活血跟练")
+                else ("准备" if is_prepping else "跟练")
             )
             self.ring.set_state(
                 self.scheduler.progress,
                 rem,
-                "坐姿活血跟练",
+                "",
                 "#94A3B8" if is_ex_paused else cat_hex,
                 "#64748B" if is_ex_paused else t["accent_cyan"],
                 badge_text=badge_ex,
-                eta_text=f"正在跟练：{ex_name}",
+                eta_text=ex_name,
             )
+            self.ring.setToolTip(f"正在跟练：{ex_name}")
             self.side_status_dot.setStyleSheet(
-                f"background-color: {'#94A3B8' if is_ex_paused else cat_hex}; border-radius: 4px;"
+                f"background-color: {'#94A3B8' if is_ex_paused else cat_hex}; border-radius: 3px;"
             )
-            self.side_status.setText(f"跟练 · {rem}")
+            self.side_status.setText(rem)
+            self.side_status.setToolTip(f"跟练 · {ex_name} · {rem}")
             self.btn_toggle_pause.setText(" 继续" if is_ex_paused else " 暂停")
+            self.btn_toggle_pause.setToolTip("继续跟练" if is_ex_paused else "暂停跟练")
             self.btn_toggle_pause.setIcon(
-                make_icon("play" if is_ex_paused else "pause", t["primary_btn_text"], 14)
+                make_icon("play" if is_ex_paused else "pause", t["primary_btn_text"], 13)
             )
             self.btn_toggle_pause.setEnabled(True)
-            self.btn_break_now.setText(" 结束跟练")
-            self.btn_break_now.setIcon(make_icon("check", t["accent"], 14, 2.2))
+            self.btn_break_now.setText(" 结束")
+            self.btn_break_now.setToolTip("结束跟练")
+            self.btn_break_now.setIcon(make_icon("check", t["accent"], 13, 2.2))
         elif phase == "breaking":
             self.ring.set_state(
                 self.scheduler.progress,
                 rem,
-                "休息放松中",
-                "#34D399",
-                "#059669",
-                badge_text="休息放松",
-                eta_text=f"预计 {eta_str} 结束",
+                "",
+                t["accent_light"],
+                t["accent"],
+                badge_text="休息",
+                eta_text=eta_str,
             )
-            self.side_status_dot.setStyleSheet("background-color: #34D399; border-radius: 4px;")
-            self.side_status.setText(f"休息 · {rem}")
+            self.ring.setToolTip(f"预计 {eta_str} 结束")
+            self.side_status_dot.setStyleSheet(
+                f"background-color: {t['accent_light']}; border-radius: 3px;"
+            )
+            self.side_status.setText(rem)
+            self.side_status.setToolTip(f"休息中 · {rem}")
             self.btn_toggle_pause.setText(" 暂停")
-            self.btn_toggle_pause.setIcon(make_icon("pause", t["primary_btn_text"], 14))
+            self.btn_toggle_pause.setToolTip("休息中不可暂停")
+            self.btn_toggle_pause.setIcon(make_icon("pause", t["primary_btn_text"], 13))
             self.btn_toggle_pause.setEnabled(False)
-            self.btn_break_now.setText(" 结束休息")
-            self.btn_break_now.setIcon(make_icon("check", t["accent"], 14, 2.2))
+            self.btn_break_now.setText(" 结束")
+            self.btn_break_now.setToolTip("提前结束休息")
+            self.btn_break_now.setIcon(make_icon("check", t["accent"], 13, 2.2))
         elif phase == "away_resting":
             break_goal = max(60, self.state.settings.break_duration_minutes * 60)
             eta_txt = (
@@ -2343,44 +2523,57 @@ class ControlPanelWindow(QWidget):
             self.ring.set_state(
                 self.scheduler.progress,
                 rem,
-                "离开自动陪休中",
-                "#38BDF8",
-                "#0EA5E9",
-                badge_text="联动休息",
-                eta_text=eta_txt,
+                "",
+                "#64748B",
+                t["accent_cyan"],
+                badge_text="陪休",
+                eta_text=f"{self.state.settings.break_duration_minutes}m",
             )
-            self.side_status_dot.setStyleSheet("background-color: #38BDF8; border-radius: 4px;")
-            self.side_status.setText(f"陪休 · {rem}")
+            self.ring.setToolTip(eta_txt)
+            self.side_status_dot.setStyleSheet("background-color: #64748B; border-radius: 3px;")
+            self.side_status.setText(rem)
+            self.side_status.setToolTip(f"离开自动陪休 · {rem}")
             self.btn_toggle_pause.setText(" 暂停")
-            self.btn_toggle_pause.setIcon(make_icon("pause", t["primary_btn_text"], 14))
+            self.btn_toggle_pause.setToolTip("陪休中不可暂停")
+            self.btn_toggle_pause.setIcon(make_icon("pause", t["primary_btn_text"], 13))
             self.btn_toggle_pause.setEnabled(False)
-            self.btn_break_now.setText(" 结束陪休")
-            self.btn_break_now.setIcon(make_icon("play", t["accent"], 14, 2.0))
+            self.btn_break_now.setText(" 结束")
+            self.btn_break_now.setToolTip("结束陪休并继续计时")
+            self.btn_break_now.setIcon(make_icon("play", t["accent"], 13, 2.0))
         else:
             self.ring.set_state(
                 1.0,
                 "00:00",
-                "该站起来活动了",
-                "#FB7185",
-                "#F43F5E",
-                badge_text="该起身了",
-                eta_text="伸个懒腰喝口温水吧",
+                "",
+                t["danger"],
+                "#E11D48",
+                badge_text="起身",
+                eta_text="—",
             )
-            self.side_status_dot.setStyleSheet("background-color: #F43F5E; border-radius: 4px;")
-            self.side_status.setText("该起身活动了")
+            self.ring.setToolTip("伸个懒腰喝口温水吧")
+            self.side_status_dot.setStyleSheet(
+                f"background-color: {t['danger']}; border-radius: 3px;"
+            )
+            self.side_status.setText("起身")
+            self.side_status.setToolTip("该起身活动了")
             self.btn_toggle_pause.setText(" 暂停")
-            self.btn_toggle_pause.setIcon(make_icon("pause", t["primary_btn_text"], 14))
+            self.btn_toggle_pause.setToolTip("请先起身或休息")
+            self.btn_toggle_pause.setIcon(make_icon("pause", t["primary_btn_text"], 13))
             self.btn_toggle_pause.setEnabled(False)
-            self.btn_break_now.setText(" 立即休息")
-            self.btn_break_now.setIcon(make_icon("coffee", t["accent"], 14, 2.0))
+            self.btn_break_now.setText(" 休息")
+            self.btn_break_now.setToolTip("立即开始休息")
+            self.btn_break_now.setIcon(make_icon("coffee", t["accent"], 13, 2.0))
 
         upcoming = self.scheduler.next_upcoming_event()
         if upcoming:
             ev, dt = upcoming
-            title_short = ev.title if len(ev.title) <= 12 else ev.title[:11] + "…"
-            self.next_memo_btn.setText(f"●  {title_short} · {dt.strftime('%H:%M')}")
+            title_short = ev.title if len(ev.title) <= 10 else ev.title[:9] + "…"
+            self.next_memo_btn.setText(f" {title_short} · {dt.strftime('%H:%M')}")
+            self.next_memo_btn.setIcon(make_dot_icon(t["accent"], 7))
+            self.next_memo_btn.setToolTip(f"下一提醒：{ev.title}（{dt.strftime('%H:%M')}）")
+            self.next_memo_btn.show()
         else:
-            self.next_memo_btn.setText("暂无待触发备忘")
+            self.next_memo_btn.hide()
 
     def _refresh_timer_controls(self) -> None:
         s = self.state.settings
@@ -2407,9 +2600,9 @@ class ControlPanelWindow(QWidget):
             chk = self._style_checks[k]
             if active:
                 chk.setStyleSheet(
-                    f"background-color: {t['accent']}; border-radius: 9px;"
+                    f"background-color: {t['accent']}; border-radius: 8px;"
                 )
-                chk.setPixmap(make_icon("check", "#FFFFFF", 11, 2.6).pixmap(11, 11))
+                chk.setPixmap(make_icon("check", "#FFFFFF", 10, 2.6).pixmap(10, 10))
             else:
                 chk.setStyleSheet("background: transparent;")
                 chk.clear()
@@ -2439,12 +2632,6 @@ class ControlPanelWindow(QWidget):
                 btn.style().polish(btn)
         self.roam_sw.setChecked(s.free_roam)
         self.sound_sw.setChecked(s.sound_enabled)
-        if hasattr(self, "_dock_mode_btns"):
-            cur_dm = self.state.settings.dock_mode
-            for dm_key, btn in self._dock_mode_btns.items():
-                btn.setProperty("active", dm_key == cur_dm)
-                btn.style().unpolish(btn)
-                btn.style().polish(btn)
         if hasattr(self, "_sound_style_btns"):
             for st_key, btn in self._sound_style_btns.items():
                 btn.setProperty("active", st_key == s.reminder_sound_style)

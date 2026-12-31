@@ -5,13 +5,13 @@
   <p>Cute Windows Desktop Pet for Sedentary Reminders, 3D Seated Exercises, Memos &amp; Custom AI-Cutout Avatars</p>
 
   <p>
-    <a href="https://github.com/zcyyyc/PetClock/releases/tag/v1.3.0">
-      <img src="https://img.shields.io/badge/Release-v1.3.0-FF8A65?style=flat-square&logo=github" alt="Release v1.3.0" />
+    <a href="https://github.com/zcyyyc/PetClock/releases/tag/v1.4.0">
+      <img src="https://img.shields.io/badge/Release-v1.4.0-FF8A65?style=flat-square&logo=github" alt="Release v1.4.0" />
     </a>
     <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4?style=flat-square&logo=windows" alt="Windows 10/11" />
     <img src="https://img.shields.io/badge/Built%20with-PyQt6%20%2B%20ModernGL-41CD52?style=flat-square" alt="PyQt6 + ModernGL" />
-    <img src="https://img.shields.io/badge/Pets-8%20Docks%20%C2%B7%2018%20Clay%20Cards-F48FB1?style=flat-square" alt="8 Docks · 18 Clay Cards" />
-    <a href="https://github.com/zcyyyc/PetClock/releases/download/v1.3.0/PetClock_Setup_1.3.0.exe">
+    <img src="https://img.shields.io/badge/UI-Minimalist%20Luxury%20%C2%B7%2018%20Clay%20Cards-F48FB1?style=flat-square" alt="Minimalist Luxury UI · 18 Clay Cards" />
+    <a href="https://github.com/zcyyyc/PetClock/releases/download/v1.4.0/PetClock_Setup_1.4.0.exe">
       <img src="https://img.shields.io/badge/Installer-Standalone%20(.exe)-6C63FF?style=flat-square" alt="Standalone Installer" />
     </a>
     <a href="LICENSE">
@@ -20,8 +20,8 @@
   </p>
 
   <p>
-    <a href="https://github.com/zcyyyc/PetClock/releases/download/v1.3.0/PetClock_Setup_1.3.0.exe">
-      <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%E7%AB%8B%E5%8D%B3%E4%B8%8B%E8%BD%BD_PetClock_v1.3.0_(Windows_%E5%85%8D_Python)-FF6B6B?style=for-the-badge" alt="Download PetClock v1.3.0" />
+    <a href="https://github.com/zcyyyc/PetClock/releases/download/v1.4.0/PetClock_Setup_1.4.0.exe">
+      <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%E7%AB%8B%E5%8D%B3%E4%B8%8B%E8%BD%BD_PetClock_v1.4.0_(Windows_%E5%85%8D_Python)-FF6B6B?style=for-the-badge" alt="Download PetClock v1.4.0" />
     </a>
     &nbsp;
     <a href="https://github.com/zcyyyc/PetClock/releases/latest">
@@ -48,10 +48,10 @@
 
 ## ✨ 核心亮点 / Highlights
 
-- **一眼看懂的 3D 黏土盲盒提醒卡片（`v1.3.0` 升级）**：为全部 **18 项工位微运动**换装棚拍级 **3D 软萌黏土盲盒插画**（`assets/alert_cards/`），搭配**无边框满幅毛玻璃卡片**、呼吸微光动效与深色夜览柔光遮罩，柔和渐融、清爽耐看。
-- **告别千篇一律**：`v1.1.0` 为 **8 种桌宠**各自设计了独立手绘矢量悬浮导航栏，支持浅色 / 深色主题、悬停光晕与倒计时模式。
+- **极简高级感全面改版（`v1.4.0` 新增）**：温润奶白 `#F5F5F3` / 深邃黑曜石 `#0F1116` 克制色板，清除冗长小字说明与套娃线框，采用图标优先控件、极细单色滑块与锐利 **`Segoe UI`** 排版；`工位活力` 页面全部换装 **18 张 3D 软萌黏土盲盒卡片**，告别灰色假人缩略图。
+- **一眼看懂的 3D 黏土盲盒提醒卡片（`v1.3.0`）**：为全部 **18 项工位微运动**配备棚拍级 **3D 软萌黏土盲盒插画**（`assets/alert_cards/`），搭配**无边框满幅毛玻璃卡片**、呼吸微光动效与深色夜览柔光遮罩。
+- **告别千篇一律（`v1.1.0`）**：为 **8 种桌宠**各自设计了独立手绘矢量悬浮导航栏，支持浅色 / 深色主题、悬停光晕与倒计时模式。
 - **开箱即用，纯离线运行**：Windows 安装包自带运行时、46 条中文引导语音、3D 动作模型、18 张高清 3D 黏土插画与 `silueta.onnx` 本地抠图模型，无需安装 Python。
-- **不止是闹钟**：内置 **18 项工位微运动**（ModernGL 3D 跟练 + Q版伴练）、智能离席检测、备忘定时提醒与自定义写真 2.5D 桌宠工坊。
 
 ---
 
@@ -134,12 +134,20 @@
   <img src="docs/images/docks_states_and_clock.png" alt="Dock interaction state matrix and real rendered SpeechBubbleWidget reminder cards" width="100%" />
 </p>
 
-### 控制中心（Bento 仪表盘实拍）
+### 控制中心（v1.4.0 极简高级感全面改版）
 
-> 以下为演示数据渲染图，实际使用时自动记录个人今日统计与备忘。
+采用温润奶白 `#F5F5F3` / 深邃黑曜石 `#0F1116` 双主题设计，去除了多余小字说明（全部收进悬停提示），配以极细发丝分割线、图标优先控制栏、无框计时/设置行与利落的 `Segoe UI` 数字排版（以下为演示数据渲染图）：
 
 <p align="center">
-  <img src="docs/images/control_panel_preview.png" alt="Real rendered ControlPanelWindow Bento dashboard in Light Mode with demo data" width="82%" />
+  <img src="docs/images/control_panel_preview.png" alt="PetClock v1.4.0 minimalist luxury ControlPanelWindow showing Light dashboard, Dark timer, and Light settings" width="100%" />
+</p>
+
+### 工位活力页（v1.4.0 换装 18 张 3D 黏土盲盒卡片）
+
+彻底替换原有灰色人偶缩略图，顶部巨幅 3D 黏土卡片搭配实时招手伴练宠与 6 套组合套餐，下方 18 项动作以柔和浅色 / 深色双主题黏土画册呈现：
+
+<p align="center">
+  <img src="docs/images/studio_clay_grid.png" alt="PetClock v1.4.0 Exercise Studio featuring 3D clay hero card, live companion, combos, 18-card clay grid, and Dark Mode strip" width="100%" />
 </p>
 
 ### 18 项工位微运动 · 3D PBR 跟练 + Q版伴练
@@ -163,23 +171,23 @@
 
 ## ⬇️ 普通用户一键安装（免 Python）
 
-1. 前往 [**PetClock v1.3.0 Release**](https://github.com/zcyyyc/PetClock/releases/tag/v1.3.0) 或直接点击下方下载：
-   - **安装包**：[`PetClock_Setup_1.3.0.exe`](https://github.com/zcyyyc/PetClock/releases/download/v1.3.0/PetClock_Setup_1.3.0.exe)（Windows x64，约 **158.16 MB** / `165,842,378` 字节）
+1. 前往 [**PetClock v1.4.0 Release**](https://github.com/zcyyyc/PetClock/releases/tag/v1.4.0) 或直接点击下方下载：
+   - **安装包**：[`PetClock_Setup_1.4.0.exe`](https://github.com/zcyyyc/PetClock/releases/download/v1.4.0/PetClock_Setup_1.4.0.exe)（Windows x64，约 **158.20 MB** / `165,882,746` 字节）
    - **已内置离线资源**：46 条中文语音、`athlete.glb` 3D 模型、18 张 3D 黏土盲盒插画、全部宠物素材与 **`silueta.onnx` 离线抠图模型**
 2. 双击安装即可使用（默认无需管理员权限，可选桌面快捷方式与开机自启动）。
-3. **升级提示**：已安装 `v1.0.0` / `v1.1.0` / `v1.2.0` 的用户可直接运行 `v1.3.0` 安装包无缝覆盖升级（`AppId` 保持一致）。
+3. **升级提示**：已安装 `v1.0.0` – `v1.3.0` 的用户可直接运行 `v1.4.0` 安装包无缝覆盖升级（`AppId` 保持一致）。
 
 > **Windows SmartScreen 提示**：由于本程序为个人开源项目、安装包未购买商业代码签名证书，首次运行时 Windows Defender SmartScreen 可能会弹出蓝色提示框。确认文件来源为本仓库 Releases 并核对下方 SHA-256 无误后，点击 **「更多信息」→「仍要运行」** 即可。
 
 ```text
-SHA-256 (PetClock_Setup_1.3.0.exe):
-A6AA26010ED1474483A34526362CEF9014A92745D61E7B16378BA331D2F53014
+SHA-256 (PetClock_Setup_1.4.0.exe):
+4D4BD17D1906D7F9C46E1F18EAD7C3EB958C7C2AD18078546B41E02C01F88CC6
 ```
 
 可在 PowerShell 中核对哈希：
 
 ```powershell
-Get-FileHash .\PetClock_Setup_1.3.0.exe -Algorithm SHA256
+Get-FileHash .\PetClock_Setup_1.4.0.exe -Algorithm SHA256
 ```
 
 ---
@@ -231,7 +239,7 @@ python main.py --self-test report.json
 # 1. 使用 PyInstaller 生成 onedir 目录（dist/PetClock/）
 python -m PyInstaller --noconfirm --clean packaging/PetClock.spec
 
-# 2. 使用 Inno Setup 6 编译安装程序（release/PetClock_Setup_1.3.0.exe）
+# 2. 使用 Inno Setup 6 编译安装程序（release/PetClock_Setup_1.4.0.exe）
 iscc packaging\PetClock.iss
 ```
 
