@@ -5,13 +5,13 @@
   <p>Cute Windows Desktop Pet for Sedentary Reminders, 3D Seated Exercises, Memos &amp; Custom AI-Cutout Avatars</p>
 
   <p>
-    <a href="https://github.com/zcyyyc/PetClock/releases/tag/v1.1.0">
-      <img src="https://img.shields.io/badge/Release-v1.1.0-FF8A65?style=flat-square&logo=github" alt="Release v1.1.0" />
+    <a href="https://github.com/zcyyyc/PetClock/releases/tag/v1.2.0">
+      <img src="https://img.shields.io/badge/Release-v1.2.0-FF8A65?style=flat-square&logo=github" alt="Release v1.2.0" />
     </a>
     <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4?style=flat-square&logo=windows" alt="Windows 10/11" />
     <img src="https://img.shields.io/badge/Built%20with-PyQt6%20%2B%20ModernGL-41CD52?style=flat-square" alt="PyQt6 + ModernGL" />
-    <img src="https://img.shields.io/badge/Pets-8%20Styles%20%C2%B7%208%20Bespoke%20Docks-F48FB1?style=flat-square" alt="8 Pets · 8 Bespoke Docks" />
-    <a href="https://github.com/zcyyyc/PetClock/releases/download/v1.1.0/PetClock_Setup_1.1.0.exe">
+    <img src="https://img.shields.io/badge/Pets-8%20Docks%20%C2%B7%2018%20Alert%20Cards-F48FB1?style=flat-square" alt="8 Docks · 18 Alert Cards" />
+    <a href="https://github.com/zcyyyc/PetClock/releases/download/v1.2.0/PetClock_Setup_1.2.0.exe">
       <img src="https://img.shields.io/badge/Installer-Standalone%20(.exe)-6C63FF?style=flat-square" alt="Standalone Installer" />
     </a>
     <a href="LICENSE">
@@ -20,8 +20,8 @@
   </p>
 
   <p>
-    <a href="https://github.com/zcyyyc/PetClock/releases/download/v1.1.0/PetClock_Setup_1.1.0.exe">
-      <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%E7%AB%8B%E5%8D%B3%E4%B8%8B%E8%BD%BD_PetClock_v1.1.0_(Windows_%E5%85%8D_Python)-FF6B6B?style=for-the-badge" alt="Download PetClock v1.1.0" />
+    <a href="https://github.com/zcyyyc/PetClock/releases/download/v1.2.0/PetClock_Setup_1.2.0.exe">
+      <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F_%E7%AB%8B%E5%8D%B3%E4%B8%8B%E8%BD%BD_PetClock_v1.2.0_(Windows_%E5%85%8D_Python)-FF6B6B?style=for-the-badge" alt="Download PetClock v1.2.0" />
     </a>
     &nbsp;
     <a href="https://github.com/zcyyyc/PetClock/releases/latest">
@@ -31,6 +31,7 @@
 
   <p>
     <a href="#highlights">✨ 亮点</a> ·
+    <a href="#alert-cards">🔔 提醒卡片</a> ·
     <a href="#bespoke-docks">🎨 专属导航栏</a> ·
     <a href="#pet-catalog">🐾 宠物图鉴</a> ·
     <a href="#previews">🖥️ 界面预览</a> ·
@@ -38,7 +39,7 @@
     <a href="#development">🛠️ 源码运行</a>
   </p>
 
-  <img src="docs/images/hero_banner.png" alt="PetClock v1.1.0 Hero Banner — 7 built-in pets perched above their bespoke docks" width="100%" />
+  <img src="docs/images/hero_banner.png" alt="PetClock Hero Banner — 7 built-in pets perched above their bespoke docks" width="100%" />
 </div>
 
 <br />
@@ -47,9 +48,30 @@
 
 ## ✨ 核心亮点 / Highlights
 
+- **一眼看懂的动态提醒（`v1.2.0` 新增）**：重绘全部 **18 套极简动态微运动提醒卡片**（`app/alert_cards/`），用鲜活循环矢量动画取代大段文字，浅色 / 深色模式同样精致清晰。
 - **告别千篇一律**：`v1.1.0` 为 **8 种桌宠**各自设计了独立手绘矢量悬浮导航栏，支持浅色 / 深色主题、悬停光晕与倒计时模式。
 - **开箱即用，纯离线运行**：Windows 安装包自带运行时、46 条中文引导语音、3D 动作模型与 `silueta.onnx` 本地抠图模型，无需安装 Python。
 - **不止是闹钟**：内置 **18 项工位微运动**（ModernGL 3D 跟练 + Q版伴练）、智能离席检测、备忘定时提醒与自定义写真 2.5D 桌宠工坊。
+
+---
+
+<a id="alert-cards"></a>
+
+## 🔔 18 套极简动态提醒卡片（v1.2.0 新增） / Animated Alert Cards
+
+过去起身提醒卡片像一段长达 9 行的说明书；`v1.2.0` 将 `SpeechBubbleWidget` 重构为**视觉优先的紧凑动态卡片**——只保留 `30m` 时长徽章、动态动作舞台、短标题与一键「跟练」按钮，并为 5 大类共 **18 项工位微运动**各绘制了专属循环矢量动画（支持隐蔽角标、`↻` 换一个动作、浅色 / 深色双主题）：
+
+<p align="center">
+  <img src="docs/images/alert_cards_before_after.png" alt="Before and after comparison: old wordy chin_tuck card replaced by compact animated Light/Dark SpeechBubbleWidget plus Memo, Casual, and No-Rec demo cards" width="100%" />
+</p>
+
+<details open>
+  <summary><b>✨ 全部 18 套动态提醒卡片总览（浅色 6×3 全集 + 深色代表精选）</b></summary>
+  <br />
+  <p align="center">
+    <img src="docs/images/alert_cards_all18.png" alt="All 18 bespoke animated exercise alert cards in Light Mode plus 6 Dark Mode highlights" width="100%" />
+  </p>
+</details>
 
 ---
 
@@ -141,23 +163,23 @@
 
 ## ⬇️ 普通用户一键安装（免 Python）
 
-1. 前往 [**PetClock v1.1.0 Release**](https://github.com/zcyyyc/PetClock/releases/tag/v1.1.0) 或直接点击下方下载：
-   - **安装包**：[`PetClock_Setup_1.1.0.exe`](https://github.com/zcyyyc/PetClock/releases/download/v1.1.0/PetClock_Setup_1.1.0.exe)（Windows x64，约 **157.45 MB** / `165,100,899` 字节）
+1. 前往 [**PetClock v1.2.0 Release**](https://github.com/zcyyyc/PetClock/releases/tag/v1.2.0) 或直接点击下方下载：
+   - **安装包**：[`PetClock_Setup_1.2.0.exe`](https://github.com/zcyyyc/PetClock/releases/download/v1.2.0/PetClock_Setup_1.2.0.exe)（Windows x64，约 **157.59 MB** / `165,250,239` 字节）
    - **已内置离线资源**：46 条中文语音、`athlete.glb` 3D 模型、全部宠物素材与 **`silueta.onnx` 离线抠图模型**
 2. 双击安装即可使用（默认无需管理员权限，可选桌面快捷方式与开机自启动）。
-3. **升级提示**：已安装 `v1.0.0` 的用户可直接运行 `v1.1.0` 安装包无缝覆盖升级（`AppId` 保持一致）。
+3. **升级提示**：已安装 `v1.0.0` / `v1.1.0` 的用户可直接运行 `v1.2.0` 安装包无缝覆盖升级（`AppId` 保持一致）。
 
 > **Windows SmartScreen 提示**：由于本程序为个人开源项目、安装包未购买商业代码签名证书，首次运行时 Windows Defender SmartScreen 可能会弹出蓝色提示框。确认文件来源为本仓库 Releases 并核对下方 SHA-256 无误后，点击 **「更多信息」→「仍要运行」** 即可。
 
 ```text
-SHA-256 (PetClock_Setup_1.1.0.exe):
-0B2C386ADFC694C8FACB6B7A7FFBFE64AF3678D8A6E23EAF88F3F38A603D1894
+SHA-256 (PetClock_Setup_1.2.0.exe):
+0BC6111A72D95A79770992D9586F2653036D3DF5344B1BD86BA91F274065E506
 ```
 
 可在 PowerShell 中核对哈希：
 
 ```powershell
-Get-FileHash .\PetClock_Setup_1.1.0.exe -Algorithm SHA256
+Get-FileHash .\PetClock_Setup_1.2.0.exe -Algorithm SHA256
 ```
 
 ---
@@ -209,7 +231,7 @@ python main.py --self-test report.json
 # 1. 使用 PyInstaller 生成 onedir 目录（dist/PetClock/）
 python -m PyInstaller --noconfirm --clean packaging/PetClock.spec
 
-# 2. 使用 Inno Setup 6 编译安装程序（release/PetClock_Setup_1.1.0.exe）
+# 2. 使用 Inno Setup 6 编译安装程序（release/PetClock_Setup_1.2.0.exe）
 iscc packaging\PetClock.iss
 ```
 
@@ -224,7 +246,8 @@ PetClock/
 │   ├── models.py                # 状态/配置/备忘数据模型与 JSON 持久化
 │   ├── scheduler.py             # 久坐与备忘调度器
 │   ├── activity_monitor.py      # Windows 空闲与锁屏检测
-│   ├── pet_widget.py            # 桌宠主窗口、气泡与悬浮导航栏接线
+│   ├── pet_widget.py            # 桌宠主窗口、动态提醒气泡与悬浮导航栏接线
+│   ├── alert_cards/             # 18 套微运动极简动态提醒卡片渲染器
 │   ├── pet_docks/               # 8 种桌宠专属矢量悬浮导航栏渲染器
 │   ├── pets/                    # 宠物图鉴、物种配置与动画骨骼
 │   ├── chibi_renderer.py        # 菊花梨渲染与微运动编排

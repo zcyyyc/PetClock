@@ -36,6 +36,13 @@ hiddenimports = [
     "app.pet_docks.red_panda",
     "app.pet_docks.lop_bunny",
     "app.pet_docks.custom",
+    # Bespoke animated exercise alert cards (app/alert_cards/__init__.py)
+    "app.alert_cards",
+    "app.alert_cards.base",
+    "app.alert_cards.lower",
+    "app.alert_cards.neck",
+    "app.alert_cards.back",
+    "app.alert_cards.upper",
     # 3D OpenGL / ModernGL runtime
     "glcontext",
     "glcontext.wgl",

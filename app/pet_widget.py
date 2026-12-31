@@ -50,6 +50,12 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from .alert_cards import (
+    STAGE_RADIUS,
+    BaseExerciseCardRenderer,
+    ExerciseCardState,
+    get_exercise_card_renderer,
+)
 from .chibi_renderer import ChibiRenderer, PetPose
 from .exercises import (
     EXERCISE_CATEGORY_COLORS,
@@ -91,7 +97,14 @@ from .sound import (
     play_stand_done,
     set_reminder_sound_style,
 )
-from .theme import build_notif_qss, get_tokens, normalize_theme, style_menu
+from .theme import (
+    DISPLAY_FONT_FAMILY,
+    UI_FONT_FAMILY,
+    get_tokens,
+    hex_to_rgba,
+    normalize_theme,
+    style_menu,
+)
 
 STAND_MESSAGES = [
     "已坐满 {mins} 分钟，起来伸个懒腰吧~",
@@ -178,8 +191,406 @@ def _window_envelope(p: float, start: float, end: float, ramp: float) -> float:
     return 1.0
 
 
+def _contrast_ink_for(hex_color: str) -> str:
+    """Choose crisp white or dark ink balancing legibility and jewel vibrancy."""
+    c = QColor(hex_color)
+    if not c.isValid():
+        return "#FFFFFF"
+
+    def _lin(ch: float) -> float:
+        return ch / 12.92 if ch <= 0.03928 else ((ch + 0.055) / 1.055) ** 2.4
+
+    lum = 0.2126 * _lin(c.redF()) + 0.7152 * _lin(c.greenF()) + 0.0722 * _lin(c.blueF())
+    contrast_white = 1.05 / (lum + 0.05)
+    # Prefer crisp white on bold jewel tones (contrast >= 3.3 for bold 12.5px UI),
+    # and deep charcoal ink on bright sunny/minty fills for effortless readability.
+    return "#FFFFFF" if contrast_white >= 3.3 else "#111827"
+
+
+def _shift_hex_luminance(hex_color: str, factor: float) -> str:
+    """Slightly brighten (>1) or darken (<1) a hex color for button hover state."""
+    c = QColor(hex_color)
+    if not c.isValid():
+        return hex_color
+    if factor >= 1.0:
+        u = min(1.0, factor - 1.0)
+        r = int(round(c.red() + (255 - c.red()) * u))
+        g = int(round(c.green() + (255 - c.green()) * u))
+        b = int(round(c.blue() + (255 - c.blue()) * u))
+    else:
+        u = max(0.0, factor)
+        r = int(round(c.red() * u))
+        g = int(round(c.green() * u))
+        b = int(round(c.blue() * u))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
+def _build_bubble_qss(theme: str, accent_hex: str) -> str:
+    """Bespoke ultra-clean QSS for the compact visual alert card."""
+    is_dark = normalize_theme(theme) == "dark"
+    t = get_tokens(theme)
+    card_bg = "rgba(18, 22, 32, 248)" if is_dark else "rgba(255, 255, 255, 252)"
+    card_border = hex_to_rgba(accent_hex, 0.34 if is_dark else 0.24)
+    badge_bg = hex_to_rgba(accent_hex, 0.16 if is_dark else 0.11)
+    badge_border = hex_to_rgba(accent_hex, 0.30 if is_dark else 0.22)
+    tinted_bg = hex_to_rgba(accent_hex, 0.16 if is_dark else 0.11)
+    tinted_hover = hex_to_rgba(accent_hex, 0.26 if is_dark else 0.20)
+    follow_ink = _contrast_ink_for(accent_hex)
+    follow_hover = _shift_hex_luminance(accent_hex, 1.12 if is_dark else 0.90)
+    dur_bg = "rgba(255, 255, 255, 0.08)" if is_dark else "rgba(15, 23, 42, 0.055)"
+    dur_border = "rgba(255, 255, 255, 0.10)" if is_dark else "rgba(15, 23, 42, 0.07)"
+    float_bg = "rgba(15, 20, 30, 0.62)" if is_dark else "rgba(255, 255, 255, 0.84)"
+    float_hover = "rgba(24, 30, 44, 0.86)" if is_dark else "rgba(255, 255, 255, 0.98)"
+    float_border = "rgba(255, 255, 255, 0.18)" if is_dark else "rgba(15, 23, 42, 0.10)"
+    chip_bg = "rgba(255, 255, 255, 0.045)" if is_dark else "#F6F8FB"
+    chip_hover = "rgba(255, 255, 255, 0.095)" if is_dark else "#EDF1F6"
+    chip_border = "rgba(255, 255, 255, 0.09)" if is_dark else "#E3E8F0"
+
+    return f"""
+QFrame#NotifCard {{
+    background-color: {card_bg};
+    border: 1.2px solid {card_border};
+    border-radius: 18px;
+}}
+QFrame#NotifBadge {{
+    background-color: {badge_bg};
+    border: 1px solid {badge_border};
+    border-radius: 9px;
+}}
+QLabel#NotifTag {{
+    font-family: {DISPLAY_FONT_FAMILY};
+    font-size: 11px;
+    font-weight: 700;
+    color: {accent_hex};
+    background: transparent;
+}}
+QLabel#QueueTag {{
+    font-family: {DISPLAY_FONT_FAMILY};
+    font-size: 10px;
+    font-weight: 700;
+    color: {t["text_secondary"]};
+    background-color: {dur_bg};
+    border: 1px solid {dur_border};
+    border-radius: 6px;
+    padding: 1px 5px;
+}}
+QLabel#NotifTitle {{
+    font-family: {DISPLAY_FONT_FAMILY};
+    font-size: 13.5px;
+    font-weight: 700;
+    color: {t["text_primary"]};
+    background: transparent;
+}}
+QLabel#NotifBody {{
+    font-family: {UI_FONT_FAMILY};
+    font-size: 12px;
+    color: {t["text_secondary"]};
+    background: transparent;
+}}
+QPushButton#NotifCloseBtn {{
+    background: transparent;
+    border: none;
+    border-radius: 10px;
+}}
+QPushButton#NotifCloseBtn:hover {{
+    background-color: {t["nav_hover"]};
+}}
+QPushButton#StageSwapBtn {{
+    background-color: {float_bg};
+    border: 1px solid {float_border};
+    border-radius: 12px;
+}}
+QPushButton#StageSwapBtn:hover {{
+    background-color: {float_hover};
+    border-color: {badge_border};
+}}
+QLabel#RecTitle {{
+    font-family: {DISPLAY_FONT_FAMILY};
+    font-size: 14px;
+    font-weight: 700;
+    color: {t["text_primary"]};
+    background: transparent;
+}}
+QLabel#RecDurPill {{
+    font-family: {DISPLAY_FONT_FAMILY};
+    font-size: 10.5px;
+    font-weight: 700;
+    color: {t["text_secondary"]};
+    background-color: {dur_bg};
+    border: 1px solid {dur_border};
+    border-radius: 8px;
+    padding: 1px 7px;
+}}
+QLabel#RecMeta {{
+    font-family: {UI_FONT_FAMILY};
+    font-size: 11px;
+    color: {t["text_secondary"]};
+    background: transparent;
+}}
+QPushButton#BtnFollow {{
+    font-family: {UI_FONT_FAMILY};
+    font-size: 12.5px;
+    font-weight: 700;
+    color: {follow_ink};
+    background-color: {accent_hex};
+    border: none;
+    border-radius: 10px;
+    padding: 0px 12px;
+}}
+QPushButton#BtnFollow:hover {{
+    background-color: {follow_hover};
+}}
+QPushButton#BtnMoreIcon {{
+    background-color: {tinted_bg};
+    border: 1px solid {badge_border};
+    border-radius: 10px;
+}}
+QPushButton#BtnMoreIcon:hover {{
+    background-color: {tinted_hover};
+}}
+QPushButton#BtnChip {{
+    font-family: {DISPLAY_FONT_FAMILY};
+    font-size: 11.5px;
+    font-weight: 600;
+    color: {t["ghost_text"]};
+    background-color: {chip_bg};
+    border: 1px solid {chip_border};
+    border-radius: 9px;
+    padding: 0px 6px;
+}}
+QPushButton#BtnChip:hover {{
+    background-color: {chip_hover};
+    color: {t["text_primary"]};
+    border-color: {t["card_hover_border"]};
+}}
+QPushButton#BtnMemoPrimary {{
+    font-family: {UI_FONT_FAMILY};
+    font-size: 12px;
+    font-weight: 700;
+    color: {follow_ink};
+    background-color: {accent_hex};
+    border: none;
+    border-radius: 9px;
+    padding: 0px 12px;
+}}
+QPushButton#BtnMemoPrimary:hover {{
+    background-color: {follow_hover};
+}}
+"""
+
+
+class _DotIndicator(QWidget):
+    """Anti-aliased circular status dot (avoids QSS square border-radius artifacts)."""
+
+    def __init__(self, diameter: int = 7, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(diameter, diameter)
+        self._color = QColor("#10B981")
+
+    def set_color(self, hex_color: str) -> None:
+        c = QColor(hex_color)
+        if c.isValid():
+            self._color = c
+            self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(self._color))
+        r = min(self.width(), self.height()) * 0.5
+        p.drawEllipse(QPointF(self.width() * 0.5, self.height() * 0.5), r, r)
+
+
+class _StealthBadge(QWidget):
+    """Tiny frosted circular badge showing a crisp crossed-eye stealth glyph."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(22, 22)
+        self._is_dark = False
+        self.setToolTip("隐蔽可做 · 开会也能悄悄练")
+
+    def set_dark(self, is_dark: bool) -> None:
+        if self._is_dark != is_dark:
+            self._is_dark = is_dark
+            self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(0.6, 0.6, self.width() - 1.2, self.height() - 1.2)
+        bg = QColor(15, 20, 30, 158) if self._is_dark else QColor(255, 255, 255, 214)
+        bd = QColor(255, 255, 255, 48) if self._is_dark else QColor(15, 23, 42, 28)
+        fg = QColor("#E2E8F0") if self._is_dark else QColor("#334155")
+
+        p.setBrush(QBrush(bg))
+        p.setPen(QPen(bd, 1.0))
+        p.drawEllipse(rect)
+
+        # Mini eye outline + center dot + clean diagonal slash in 22×22 space
+        eye_pen = QPen(fg, 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        p.setPen(eye_pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        eye = QPainterPath()
+        eye.moveTo(5.6, 11.0)
+        eye.quadTo(11.0, 5.8, 16.4, 11.0)
+        eye.quadTo(11.0, 16.2, 5.6, 11.0)
+        p.drawPath(eye)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(fg))
+        p.drawEllipse(QPointF(11.0, 11.0), 1.5, 1.5)
+        # Subtle halo cut behind slash for crisp legibility
+        p.setPen(QPen(bg, 2.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawLine(QPointF(6.8, 15.2), QPointF(15.2, 6.8))
+        p.setPen(QPen(fg, 1.45, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawLine(QPointF(6.8, 15.2), QPointF(15.2, 6.8))
+
+
+class ExerciseStageWidget(QWidget):
+    """Animated rounded illustration stage hosting one bespoke exercise card."""
+
+    stage_clicked = pyqtSignal()
+    swap_clicked = pyqtSignal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(212, 118)
+        self.setMouseTracking(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.setToolTip("点击开始跟练")
+
+        self._renderer: BaseExerciseCardRenderer = get_exercise_card_renderer("")
+        self._theme: str = "light"
+        self._accent_hex: str = self._renderer.spec.accent_hex
+        self._cycle_period: float = 6.0
+        self._t: float = 0.0
+        self._last_mono: float = time.monotonic()
+        self._hovered: bool = False
+
+        self._anim_timer = QTimer(self)
+        self._anim_timer.setInterval(33)  # ~30 FPS silky loop, active only while visible
+        self._anim_timer.timeout.connect(self._on_tick)
+
+        # Tiny floating top-left stealth icon badge (zero text clutter)
+        self.stealth_badge = _StealthBadge(self)
+        self.stealth_badge.move(7, 7)
+        self.stealth_badge.hide()
+
+        # Tiny floating top-right circular shuffle button
+        self.btn_swap = QPushButton(self)
+        self.btn_swap.setObjectName("StageSwapBtn")
+        self.btn_swap.setIconSize(QSize(12, 12))
+        self.btn_swap.setFixedSize(24, 24)
+        self.btn_swap.move(self.width() - 24 - 7, 7)
+        self.btn_swap.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_swap.setToolTip("换一个动作")
+        self.btn_swap.clicked.connect(self.swap_clicked.emit)
+
+        self._refresh_icons()
+
+    @property
+    def renderer(self) -> BaseExerciseCardRenderer:
+        return self._renderer
+
+    def set_exercise(self, exercise_id: str, cycle_period: float = 6.0) -> None:
+        self._renderer = get_exercise_card_renderer(exercise_id)
+        self._accent_hex = self._renderer.spec.accent_hex
+        self._cycle_period = max(0.5, float(cycle_period))
+        self._t = 0.0
+        self._last_mono = time.monotonic()
+        self.stealth_badge.setVisible(bool(self._renderer.spec.stealth))
+        self._refresh_icons()
+        self.update()
+
+    def set_theme(self, theme: str) -> None:
+        self._theme = normalize_theme(theme)
+        self._refresh_icons()
+        self.update()
+
+    def _refresh_icons(self) -> None:
+        is_dark = self._theme == "dark"
+        icon_col = "#E2E8F0" if is_dark else "#334155"
+        self.btn_swap.setIcon(make_icon("reset", icon_col, 12, 2.2))
+        self.stealth_badge.set_dark(is_dark)
+
+    def start_animation(self) -> None:
+        self._last_mono = time.monotonic()
+        if self.isVisible() and not self._anim_timer.isActive():
+            self._anim_timer.start()
+
+    def stop_animation(self) -> None:
+        if self._anim_timer.isActive():
+            self._anim_timer.stop()
+
+    def _on_tick(self) -> None:
+        if not self.isVisible():
+            self.stop_animation()
+            return
+        now = time.monotonic()
+        dt = max(0.004, min(0.08, now - self._last_mono))
+        self._last_mono = now
+        self._t += dt
+        self.update()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.start_animation()
+
+    def hideEvent(self, event) -> None:
+        self.stop_animation()
+        super().hideEvent(event)
+
+    def enterEvent(self, event) -> None:
+        self._hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self._hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            child = self.childAt(event.position().toPoint())
+            if child is not self.btn_swap:
+                self.stage_clicked.emit()
+                event.accept()
+                return
+        super().mouseReleaseEvent(event)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+        rect = QRectF(0.0, 0.0, float(self.width()), float(self.height()))
+        is_dark = self._theme == "dark"
+        state = ExerciseCardState(
+            t=self._t,
+            progress=(self._t % self._cycle_period) / self._cycle_period,
+            is_dark=is_dark,
+            is_hovered=self._hovered,
+            dpr=float(self.devicePixelRatioF()),
+        )
+        self._renderer.render_clipped(p, rect, state, radius=STAGE_RADIUS)
+
+        # Crisp subtle accent-tinted inner frame
+        border_col = QColor(self._accent_hex)
+        border_col.setAlphaF(0.40 if self._hovered else (0.32 if is_dark else 0.24))
+        pen = QPen(border_col, 1.15)
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(
+            rect.adjusted(0.6, 0.6, -0.6, -0.6),
+            STAGE_RADIUS - 0.5,
+            STAGE_RADIUS - 0.5,
+        )
+
+
 class SpeechBubbleWidget(QWidget):
-    """Minimalist elevated glass notification card anchored near the pet."""
+    """Compact visual-first notification card with bespoke animated exercise stage."""
 
     start_break_clicked = pyqtSignal()
     stand_done_clicked = pyqtSignal()
@@ -222,35 +633,33 @@ class SpeechBubbleWidget(QWidget):
 
         self.card = QFrame(self)
         self.card.setObjectName("NotifCard")
-        self.card.setMaximumWidth(292)
-        self.card.setMinimumWidth(232)
+        self.card.setFixedWidth(240)
 
         self._shadow = QGraphicsDropShadowEffect(self.card)
-        self._shadow.setBlurRadius(24)
-        self._shadow.setOffset(0, 7)
-        self._shadow.setColor(QColor(15, 23, 42, 46))
+        self._shadow.setBlurRadius(26)
+        self._shadow.setOffset(0, 8)
+        self._shadow.setColor(QColor(15, 23, 42, 48))
         self.card.setGraphicsEffect(self._shadow)
 
         lay = QVBoxLayout(self.card)
-        lay.setContentsMargins(16, 13, 14, 15)
-        lay.setSpacing(9)
+        lay.setContentsMargins(12, 10, 12, 12)
+        lay.setSpacing(8)
         self._card_layout = lay
 
-        # Header row: tinted accent badge pill + queue pill + clean vector close button
+        # Minimal top bar: tiny tinted pill (`● 30m`) + optional queue tag + close `×`
         self.hdr_wrap = QWidget(self.card)
         hdr = QHBoxLayout(self.hdr_wrap)
         hdr.setContentsMargins(0, 0, 0, 0)
-        hdr.setSpacing(7)
+        hdr.setSpacing(6)
 
         self.badge_wrap = QFrame(self.hdr_wrap)
         self.badge_wrap.setObjectName("NotifBadge")
         bwl = QHBoxLayout(self.badge_wrap)
-        bwl.setContentsMargins(8, 3, 9, 3)
-        bwl.setSpacing(6)
+        bwl.setContentsMargins(7, 2, 8, 2)
+        bwl.setSpacing(5)
 
-        self.dot = QLabel()
-        self.dot.setFixedSize(8, 8)
-        bwl.addWidget(self.dot)
+        self.dot = _DotIndicator(7, self.badge_wrap)
+        bwl.addWidget(self.dot, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self.tag_label = QLabel("")
         self.tag_label.setObjectName("NotifTag")
@@ -265,20 +674,22 @@ class SpeechBubbleWidget(QWidget):
 
         self.close_btn = QPushButton()
         self.close_btn.setObjectName("NotifCloseBtn")
-        self.close_btn.setIconSize(QSize(12, 12))
-        self.close_btn.setFixedSize(22, 22)
+        self.close_btn.setIconSize(QSize(11, 11))
+        self.close_btn.setFixedSize(20, 20)
         self.close_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.close_btn.clicked.connect(self._on_close_btn)
         hdr.addWidget(self.close_btn)
         lay.addWidget(self.hdr_wrap)
 
+        # Title & body (used only in memo/casual or fallback stand without recommendation)
         self.title_label = QLabel("")
         self.title_label.setObjectName("NotifTitle")
         self.title_label.setWordWrap(True)
         self.title_label.hide()
         lay.addWidget(self.title_label)
 
-        body_row = QHBoxLayout()
+        self.body_wrap = QWidget(self.card)
+        body_row = QHBoxLayout(self.body_wrap)
         body_row.setContentsMargins(0, 0, 0, 0)
         body_row.setSpacing(6)
 
@@ -289,126 +700,155 @@ class SpeechBubbleWidget(QWidget):
 
         self.casual_close_btn = QPushButton()
         self.casual_close_btn.setObjectName("NotifCloseBtn")
-        self.casual_close_btn.setIconSize(QSize(12, 12))
-        self.casual_close_btn.setFixedSize(22, 22)
+        self.casual_close_btn.setIconSize(QSize(11, 11))
+        self.casual_close_btn.setFixedSize(20, 20)
         self.casual_close_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.casual_close_btn.clicked.connect(self._on_close_btn)
         self.casual_close_btn.hide()
         body_row.addWidget(self.casual_close_btn, 0, Qt.AlignmentFlag.AlignTop)
-        lay.addLayout(body_row)
+        lay.addWidget(self.body_wrap)
 
         # Action containers
         self.actions_wrap = QWidget(self.card)
         al = QVBoxLayout(self.actions_wrap)
-        al.setContentsMargins(0, 4, 0, 0)
+        al.setContentsMargins(0, 0, 0, 0)
         al.setSpacing(6)
         lay.addWidget(self.actions_wrap)
 
-        # Stand alert buttons + recommended seated exercise card
+        # Stand alert: bespoke animated stage + single clean title row + compact controls
         self.stand_box = QWidget(self.actions_wrap)
         sb = QVBoxLayout(self.stand_box)
         sb.setContentsMargins(0, 0, 0, 0)
-        sb.setSpacing(6)
+        sb.setSpacing(8)
 
-        self.stand_rec_box = QFrame(self.stand_box)
-        self.stand_rec_box.setObjectName("StandRecBox")
+        self.stand_rec_box = QWidget(self.stand_box)
         srl = QVBoxLayout(self.stand_rec_box)
-        srl.setContentsMargins(10, 8, 10, 8)
-        srl.setSpacing(4)
+        srl.setContentsMargins(0, 0, 0, 0)
+        srl.setSpacing(7)
 
-        rec_top = QHBoxLayout()
-        rec_top.setContentsMargins(0, 0, 0, 0)
-        rec_top.setSpacing(6)
-        self.rec_hdr_lbl = QLabel("推荐原地活血")
-        self.rec_hdr_lbl.setObjectName("RecLabel")
-        rec_top.addWidget(self.rec_hdr_lbl, 1)
+        self.stage_widget = ExerciseStageWidget(self.stand_rec_box)
+        self.stage_widget.swap_clicked.connect(self.swap_stand_rec_clicked.emit)
+        self.stage_widget.stage_clicked.connect(
+            lambda: self.start_exercise_clicked.emit(self._rec_exercise_id)
+        )
+        # Keep attribute alias pointing to floating circular shuffle button
+        self.btn_swap_rec = self.stage_widget.btn_swap
+        srl.addWidget(self.stage_widget, 0, Qt.AlignmentFlag.AlignHCenter)
 
-        self.btn_swap_rec = QPushButton(" 换一个")
-        self.btn_swap_rec.setObjectName("RecSwapBtn")
-        self.btn_swap_rec.setIconSize(QSize(11, 11))
-        self.btn_swap_rec.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        self.btn_swap_rec.clicked.connect(self.swap_stand_rec_clicked.emit)
-        rec_top.addWidget(self.btn_swap_rec)
-        srl.addLayout(rec_top)
+        # Ultra-clean single title row: `收下巴` + muted `42s` pill
+        title_row = QHBoxLayout()
+        title_row.setContentsMargins(2, 0, 2, 0)
+        title_row.setSpacing(6)
 
-        self.rec_title_lbl = QLabel("踝泵促循环 · 48秒 · 隐蔽可做")
+        self.rec_title_lbl = QLabel("收下巴")
         self.rec_title_lbl.setObjectName("RecTitle")
-        self.rec_title_lbl.setWordWrap(True)
-        srl.addWidget(self.rec_title_lbl)
+        title_row.addWidget(self.rec_title_lbl, 1)
 
+        self.rec_dur_lbl = QLabel("42s")
+        self.rec_dur_lbl.setObjectName("RecDurPill")
+        title_row.addWidget(self.rec_dur_lbl, 0, Qt.AlignmentFlag.AlignVCenter)
+        srl.addLayout(title_row)
+
+        # Retained hidden label for backwards compatibility with any caller reading it
         self.rec_benefit_lbl = QLabel("")
         self.rec_benefit_lbl.setObjectName("RecMeta")
-        self.rec_benefit_lbl.setWordWrap(True)
-        srl.addWidget(self.rec_benefit_lbl)
+        self.rec_benefit_lbl.hide()
+
         sb.addWidget(self.stand_rec_box)
 
+        # Compact action cluster
+        btn_col = QVBoxLayout()
+        btn_col.setContentsMargins(0, 0, 0, 0)
+        btn_col.setSpacing(6)
+
         row_ex = QHBoxLayout()
+        row_ex.setContentsMargins(0, 0, 0, 0)
         row_ex.setSpacing(6)
-        self.btn_follow_ex = QPushButton(" 立即跟练")
-        self.btn_follow_ex.setObjectName("BtnPrimary")
+
+        self.btn_follow_ex = QPushButton(" 跟练")
+        self.btn_follow_ex.setObjectName("BtnFollow")
+        self.btn_follow_ex.setFixedHeight(34)
         self.btn_follow_ex.setIconSize(QSize(13, 13))
         self.btn_follow_ex.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_follow_ex.setToolTip("立即开始跟练")
         self.btn_follow_ex.clicked.connect(
             lambda: self.start_exercise_clicked.emit(self._rec_exercise_id)
         )
 
-        self.btn_pick_ex = QPushButton(" 更多动作")
-        self.btn_pick_ex.setObjectName("BtnTinted")
-        self.btn_pick_ex.setIconSize(QSize(13, 13))
+        self.btn_pick_ex = QPushButton()
+        self.btn_pick_ex.setObjectName("BtnMoreIcon")
+        self.btn_pick_ex.setFixedSize(36, 34)
+        self.btn_pick_ex.setIconSize(QSize(14, 14))
         self.btn_pick_ex.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_pick_ex.setToolTip("更多动作")
         self.btn_pick_ex.clicked.connect(self.open_exercises_clicked.emit)
-        row_ex.addWidget(self.btn_follow_ex, 3)
-        row_ex.addWidget(self.btn_pick_ex, 2)
-        sb.addLayout(row_ex)
+        self.btn_more_ex = self.btn_pick_ex
 
-        row1 = QHBoxLayout()
-        row1.setSpacing(6)
-        self.btn_start_break = QPushButton(" 休息 3 分钟")
-        self.btn_start_break.setObjectName("BtnGhost")
+        row_ex.addWidget(self.btn_follow_ex, 1)
+        row_ex.addWidget(self.btn_pick_ex, 0)
+        btn_col.addLayout(row_ex)
+
+        row_util = QHBoxLayout()
+        row_util.setContentsMargins(0, 0, 0, 0)
+        row_util.setSpacing(6)
+
+        self.btn_start_break = QPushButton(" 3m")
+        self.btn_start_break.setObjectName("BtnChip")
+        self.btn_start_break.setFixedHeight(29)
         self.btn_start_break.setIconSize(QSize(12, 12))
         self.btn_start_break.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_start_break.setToolTip("休息 3 分钟")
         self.btn_start_break.clicked.connect(self.start_break_clicked.emit)
 
-        self.btn_stand_done = QPushButton(" 已活动")
-        self.btn_stand_done.setObjectName("BtnGhost")
-        self.btn_stand_done.setIconSize(QSize(12, 12))
+        self.btn_stand_done = QPushButton()
+        self.btn_stand_done.setObjectName("BtnChip")
+        self.btn_stand_done.setFixedHeight(29)
+        self.btn_stand_done.setIconSize(QSize(13, 13))
         self.btn_stand_done.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_stand_done.setToolTip("已起身活动")
         self.btn_stand_done.clicked.connect(self.stand_done_clicked.emit)
-        row1.addWidget(self.btn_start_break, 1)
-        row1.addWidget(self.btn_stand_done, 1)
 
-        self.btn_stand_snooze = QPushButton(" 5 分钟后")
-        self.btn_stand_snooze.setObjectName("BtnGhost")
+        self.btn_stand_snooze = QPushButton(" 5m")
+        self.btn_stand_snooze.setObjectName("BtnChip")
+        self.btn_stand_snooze.setFixedHeight(29)
         self.btn_stand_snooze.setIconSize(QSize(12, 12))
         self.btn_stand_snooze.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_stand_snooze.setToolTip("5 分钟后再提醒")
         self.btn_stand_snooze.clicked.connect(self.stand_snooze_clicked.emit)
 
-        sb.addLayout(row1)
-        sb.addWidget(self.btn_stand_snooze)
+        row_util.addWidget(self.btn_start_break, 1)
+        row_util.addWidget(self.btn_stand_done, 1)
+        row_util.addWidget(self.btn_stand_snooze, 1)
+        btn_col.addLayout(row_util)
+        sb.addLayout(btn_col)
         al.addWidget(self.stand_box)
 
-        # Memo alert buttons
+        # Compact memo alert buttons
         self.memo_box = QWidget(self.actions_wrap)
         mb = QHBoxLayout(self.memo_box)
-        mb.setContentsMargins(0, 0, 0, 0)
+        mb.setContentsMargins(0, 2, 0, 0)
         mb.setSpacing(6)
 
         self.btn_memo_ack = QPushButton(" 知道了")
-        self.btn_memo_ack.setObjectName("BtnPrimary")
+        self.btn_memo_ack.setObjectName("BtnMemoPrimary")
+        self.btn_memo_ack.setFixedHeight(32)
         self.btn_memo_ack.setIconSize(QSize(13, 13))
         self.btn_memo_ack.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_memo_ack.setToolTip("确认知晓该备忘")
         self.btn_memo_ack.clicked.connect(
             lambda: self.memo_ack_clicked.emit(self._current_event_id)
         )
 
-        self.btn_memo_snooze = QPushButton(" 5分钟后")
-        self.btn_memo_snooze.setObjectName("BtnGhost")
+        self.btn_memo_snooze = QPushButton(" 5m")
+        self.btn_memo_snooze.setObjectName("BtnChip")
+        self.btn_memo_snooze.setFixedHeight(32)
         self.btn_memo_snooze.setIconSize(QSize(12, 12))
         self.btn_memo_snooze.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_memo_snooze.setToolTip("5 分钟后再提醒")
         self.btn_memo_snooze.clicked.connect(
             lambda: self.memo_snooze_clicked.emit(self._current_event_id)
         )
-        mb.addWidget(self.btn_memo_ack, 1)
+        mb.addWidget(self.btn_memo_ack, 2)
         mb.addWidget(self.btn_memo_snooze, 1)
         al.addWidget(self.memo_box)
 
@@ -417,33 +857,35 @@ class SpeechBubbleWidget(QWidget):
 
     def set_theme(self, theme: str) -> None:
         self._theme = normalize_theme(theme)
+        self.stage_widget.set_theme(self._theme)
         self._apply_theme(self._accent)
 
     def _apply_theme(self, dot_hex: str) -> None:
         self._accent = dot_hex
         t = get_tokens(self._theme)
-        self.dot.setStyleSheet(
-            f"background-color: {dot_hex}; border-radius: 4px;"
-        )
+        is_dark = self._theme == "dark"
+        self.dot.set_color(dot_hex)
         sr, sg, sb = t["shadow_rgb"]
-        self._shadow.setColor(QColor(sr, sg, sb, 95 if self._theme == "dark" else 44))
+        self._shadow.setColor(QColor(sr, sg, sb, 118 if is_dark else 48))
         self.card.setStyleSheet("")
-        self.card.setStyleSheet(build_notif_qss(self._theme, dot_hex))
+        self.card.setStyleSheet(_build_bubble_qss(self._theme, dot_hex))
         for child in self.card.findChildren(QWidget):
             st = child.style()
             if st is not None:
                 st.unpolish(child)
                 st.polish(child)
-        close_icon = make_icon("close", t["icon_muted"], 12, 2.0)
+
+        follow_ink = _contrast_ink_for(dot_hex)
+        close_icon = make_icon("close", t["icon_muted"], 11, 2.1)
         self.close_btn.setIcon(close_icon)
         self.casual_close_btn.setIcon(close_icon)
-        self.btn_swap_rec.setIcon(make_icon("shuffle", t["accent"], 11, 2.0))
-        self.btn_follow_ex.setIcon(make_icon("activity", t["primary_btn_text"], 13, 2.1))
-        self.btn_pick_ex.setIcon(make_icon("sparkles", dot_hex, 13, 2.0))
+        self.stage_widget.set_theme(self._theme)
+        self.btn_follow_ex.setIcon(make_icon("activity", follow_ink, 13, 2.2))
+        self.btn_pick_ex.setIcon(make_icon("sparkles", dot_hex, 14, 2.0))
         self.btn_start_break.setIcon(make_icon("coffee", t["icon_default"], 12, 1.9))
-        self.btn_stand_done.setIcon(make_icon("check", t["icon_default"], 12, 2.2))
+        self.btn_stand_done.setIcon(make_icon("check", t["icon_default"], 13, 2.4))
         self.btn_stand_snooze.setIcon(make_icon("clock", t["icon_muted"], 12, 1.9))
-        self.btn_memo_ack.setIcon(make_icon("check", t["primary_btn_text"], 13, 2.2))
+        self.btn_memo_ack.setIcon(make_icon("check", follow_ink, 13, 2.2))
         self.btn_memo_snooze.setIcon(make_icon("clock", t["icon_muted"], 12, 1.9))
         self.card.update()
 
@@ -458,6 +900,10 @@ class SpeechBubbleWidget(QWidget):
             outer_lay.activate()
         self.card.adjustSize()
         self.adjustSize()
+        if self._mode == "stand" and self.stand_rec_box.isVisible():
+            self.stage_widget.start_animation()
+        else:
+            self.stage_widget.stop_animation()
         if not was_visible:
             self._fade_anim.stop()
             self._fade_anim.setStartValue(0.0)
@@ -475,16 +921,24 @@ class SpeechBubbleWidget(QWidget):
         if was_visible:
             self.show()
 
+    def hideEvent(self, event) -> None:
+        self.stage_widget.stop_animation()
+        super().hideEvent(event)
+
     def show_casual(self, text: str, duration_ms: int = 3600) -> None:
         self._mode = "casual"
         self._current_event_id = ""
+        self.stage_widget.stop_animation()
         self._apply_theme("#10B981")
-        self._card_layout.setContentsMargins(15, 11, 10, 11)
+        self._card_layout.setContentsMargins(13, 10, 9, 10)
+        self._card_layout.setSpacing(6)
+        self.card.setFixedWidth(242)
         self.hdr_wrap.hide()
         self.tag_label.setText("")
         self.queue_label.hide()
         self.title_label.hide()
         self.casual_close_btn.show()
+        self.body_wrap.show()
         self.body_label.show()
         self.body_label.setText(text)
         self.actions_wrap.hide()
@@ -494,14 +948,27 @@ class SpeechBubbleWidget(QWidget):
 
     def set_stand_recommendation(self, ex: SeatedExercise) -> None:
         self._rec_exercise_id = ex.id
+        self.stage_widget.set_exercise(ex.id, cycle_period=ex.cycle_duration)
+        spec = self.stage_widget.renderer.spec
         stealth = STEALTH_LABELS.get(ex.stealth_level, "")
-        dur = format_duration_cn(ex.duration_sec)
-        self.rec_title_lbl.setText(f"{ex.name} · {dur} · {stealth}")
+        self.rec_title_lbl.setText(spec.title_short or ex.name)
+        tip = f"{ex.name} · {format_duration_cn(ex.duration_sec)}"
+        if stealth:
+            tip += f" · {stealth}"
+        if ex.benefit:
+            tip += f"\n{ex.benefit}"
+        self.rec_title_lbl.setToolTip(tip)
+        self.rec_dur_lbl.setText(f"{int(ex.duration_sec)}s")
+        self.rec_dur_lbl.setToolTip(f"建议时长 {format_duration_cn(ex.duration_sec)}")
         self.rec_benefit_lbl.setText(ex.benefit)
-        self.btn_follow_ex.setText(" 立即跟练")
-        if self._mode == "stand" and self.isVisible():
-            self.card.adjustSize()
-            self.adjustSize()
+        self.stage_widget.setToolTip(f"点击跟练「{ex.name}」")
+        self.btn_follow_ex.setText(" 跟练")
+        self.btn_follow_ex.setToolTip(f"立即开始跟练「{ex.name}」")
+        if self._mode == "stand":
+            self._apply_theme(spec.accent_hex)
+            if self.isVisible():
+                self.card.adjustSize()
+                self.adjustSize()
 
     def show_stand_alert(
         self,
@@ -514,30 +981,45 @@ class SpeechBubbleWidget(QWidget):
         self._mode = "stand"
         self._current_event_id = ""
         self._auto_hide_timer.stop()
-        self._apply_theme("#F43F5E")
-        self._card_layout.setContentsMargins(16, 13, 14, 15)
+        self.card.setFixedWidth(240)
+        self._card_layout.setContentsMargins(12, 10, 12, 12)
+        self._card_layout.setSpacing(8)
         self.hdr_wrap.show()
         self.casual_close_btn.hide()
-        self.tag_label.setText(f"久坐提醒 · {sit_minutes} 分钟")
+        self.tag_label.setText(f"{int(sit_minutes)}m")
+        self.badge_wrap.setToolTip(f"久坐已满 {sit_minutes} 分钟，起来活动一下吧")
+        self.close_btn.setToolTip(f"{snooze_minutes} 分钟后再提醒")
         if queue_count > 1:
             self.queue_label.setText(f"1/{queue_count}")
             self.queue_label.show()
         else:
             self.queue_label.hide()
-        self.title_label.setText("该活动一下啦")
-        self.title_label.show()
-        self.body_label.show()
-        self.body_label.setText(random.choice(STAND_MESSAGES).format(mins=sit_minutes))
+
         if recommended_exercise is not None:
+            self.title_label.hide()
+            self.body_wrap.hide()
             self.set_stand_recommendation(recommended_exercise)
             self.stand_rec_box.show()
+            accent = self.stage_widget.renderer.spec.accent_hex
         else:
             self.stand_rec_box.hide()
-        self.btn_start_break.setText(f" 休息 {break_minutes} 分钟")
-        self.btn_stand_snooze.setText(f" {snooze_minutes} 分钟后")
+            self.stage_widget.stop_animation()
+            self.title_label.setText("该活动一下啦")
+            self.title_label.show()
+            self.body_wrap.show()
+            self.body_label.show()
+            self.body_label.setText(f"已专注 {sit_minutes} 分钟")
+            accent = "#F43F5E"
+
+        self.btn_start_break.setText(f" {int(break_minutes)}m")
+        self.btn_start_break.setToolTip(f"休息 {break_minutes} 分钟")
+        self.btn_stand_done.setToolTip("已起身活动")
+        self.btn_stand_snooze.setText(f" {int(snooze_minutes)}m")
+        self.btn_stand_snooze.setToolTip(f"{snooze_minutes} 分钟后再提醒")
         self.stand_box.show()
         self.memo_box.hide()
         self.actions_wrap.show()
+        self._apply_theme(accent)
         self.adjustSize()
         self._show_animated()
 
@@ -550,13 +1032,17 @@ class SpeechBubbleWidget(QWidget):
         self._mode = "memo"
         self._current_event_id = alert.event_id
         self._auto_hide_timer.stop()
+        self.stage_widget.stop_animation()
         accent = CATEGORY_COLORS.get(alert.category, "#10B981")
-        self._apply_theme(accent)
-        self._card_layout.setContentsMargins(16, 13, 14, 15)
+        self.card.setFixedWidth(240)
+        self._card_layout.setContentsMargins(13, 11, 13, 12)
+        self._card_layout.setSpacing(8)
         self.hdr_wrap.show()
         self.casual_close_btn.hide()
-        cat_txt = f" · {alert.category}" if alert.category else ""
-        self.tag_label.setText(f"备忘提醒{cat_txt}")
+        tag = alert.category or "备忘"
+        self.tag_label.setText(tag)
+        self.badge_wrap.setToolTip(f"备忘提醒 · {tag}")
+        self.close_btn.setToolTip("确认并关闭")
         if queue_count > 1:
             self.queue_label.setText(f"1/{queue_count}")
             self.queue_label.show()
@@ -564,12 +1050,19 @@ class SpeechBubbleWidget(QWidget):
             self.queue_label.hide()
         self.title_label.setText(alert.title)
         self.title_label.show()
-        self.body_label.show()
-        self.body_label.setText(alert.message or "你设定的备忘事件时间到啦。")
-        self.btn_memo_snooze.setText(f" {snooze_minutes} 分钟后")
+        msg = (alert.message or "").strip()
+        if msg:
+            self.body_label.setText(msg)
+            self.body_wrap.show()
+            self.body_label.show()
+        else:
+            self.body_wrap.hide()
+        self.btn_memo_snooze.setText(f" {int(snooze_minutes)}m")
+        self.btn_memo_snooze.setToolTip(f"{snooze_minutes} 分钟后再提醒")
         self.stand_box.hide()
         self.memo_box.show()
         self.actions_wrap.show()
+        self._apply_theme(accent)
         self.adjustSize()
         self._show_animated()
 
@@ -579,13 +1072,13 @@ class SpeechBubbleWidget(QWidget):
         bw, bh = self.width(), self.height()
 
         x = pet_geom.center().x() - bw // 2
-        y = pet_geom.top() - bh + 8
+        y = pet_geom.top() - bh + 10
         if y < avail.top() + 8:
-            y = max(avail.top() + 8, pet_geom.top() + 10)
-            if pet_geom.left() - bw - 4 >= avail.left():
-                x = pet_geom.left() - bw - 4
+            y = max(avail.top() + 8, pet_geom.top() + 6)
+            if pet_geom.left() - bw - 2 >= avail.left():
+                x = pet_geom.left() - bw - 2
             else:
-                x = pet_geom.right() + 4
+                x = pet_geom.right() + 2
 
         x = max(avail.left() + 8, min(x, avail.right() - bw - 8))
         y = max(avail.top() + 8, min(y, avail.bottom() - bh - 8))
